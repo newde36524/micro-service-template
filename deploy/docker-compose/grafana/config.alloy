@@ -1,0 +1,16 @@
+loki.source.file "api" {
+  targets = [
+    { __path__ = "/var/log/client/*.log", service = "client-api" },
+    { __path__ = "/var/log/admin/*.log", service = "admin-api" },
+  ]
+  file_match {
+    enabled = true
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -38,12 +38,15 @@ services:
     environment:
       TZ: Asia/Shanghai
       # root 密码 - root password
-      MYSQL_ROOT_PASSWORD: abc123456
+      MYSQL_ROOT_PASSWORD: /run/secrets/mysql-root-password
+      MYSQL_DATABASE: dev
     ports:
       - "13306:3306"
     volumes:
       # 数据挂载 - Data mounting
       - ./data/mysql/data:/var/lib/mysql
+      - "${HOME}/.config/micro-service-template/mysql-root-password:/run/secrets/mysql-root-password:ro"
+      - ./mysql/init/01-dev-root.sh:/docker-entrypoint-initdb.d/01-dev-root.sh:ro
       # 日志
     command:
       # 将mysql8.0默认密码策略 修改为 原先 策略 (mysql8.0对其默认策略做了更改 会导致密码无法匹配)
