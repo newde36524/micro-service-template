@@ -1,0 +1,15 @@
+package config
+
+import (
+	"micro-service-template/internal/conf"
+
+	"github.com/zeromicro/go-zero/core/service"
+	"github.com/zeromicro/go-zero/core/stores/cache"
+)
+
+type Config struct {
+	service.ServiceConf
+
+	DB    conf.DBConf
+	Cache cache.CacheConf
+}
