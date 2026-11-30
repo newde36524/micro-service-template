@@ -6,10 +6,9 @@ package main
 import (
 	"flag"
 	"fmt"
-
-	"client/internal/config"
-	"client/internal/handler"
-	"client/internal/svc"
+	"micro-service-template/app/client/internal/config"
+	"micro-service-template/app/client/internal/handler"
+	"micro-service-template/app/client/internal/svc"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/rest"

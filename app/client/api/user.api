@@ -1,0 +1,44 @@
+syntax = "v1"
+
+info (
+	title:   "用户接口"
+	desc:    "用户登录与JWT解析"
+	version: "v1"
+)
+
+type (
+	LoginReq {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	LoginResp {
+		Token    string `json:"token"`
+		ExpireAt int64  `json:"expireAt"`
+	}
+	UserInfoResp {
+		UserId   string `json:"userId"`
+		Username string `json:"username"`
+	}
+)
+
+@server (
+	prefix: /v1
+	group:  user
+	tags:   "用户接口"
+)
+service client-api {
+	@handler Login
+	post /user/login (LoginReq) returns (LoginResp)
+}
+
+@server (
+	jwt:    Auth
+	prefix: /v1
+	group:  user
+	tags:   "用户接口"
+)
+service client-api {
+	@handler UserInfo
+	get /user/info returns (UserInfoResp)
+}
+

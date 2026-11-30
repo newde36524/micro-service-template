@@ -3,7 +3,12 @@
 
 package config
 
-import "github.com/zeromicro/go-zero/rest"
+import (
+	"micro-service-template/internal/conf"
+
+	"github.com/zeromicro/go-zero/core/stores/cache"
+	"github.com/zeromicro/go-zero/rest"
+)
 
 type Config struct {
 	rest.RestConf
@@ -11,4 +16,6 @@ type Config struct {
 		AccessSecret string
 		AccessExpire int64
 	}
+	Cache cache.CacheConf
+	DB    conf.DBConf
 }

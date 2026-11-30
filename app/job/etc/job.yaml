@@ -1,20 +1,11 @@
 Name: mqueue-job
 
-# go-zero redis，供分布式锁使用
-Redis:
-  Host: 127.0.0.1:6379
-  Type: node
-  Pass: "123456"
+DB:
+  DataSource: root:abc123456@tcp(127.0.0.1:13306)/dev?charset=utf8mb4&parseTime=true&loc=Asia%2FShanghai
 
-# asynq 任务队列
-Asynq:
-  RedisAddr: 127.0.0.1:6379
-  RedisPassword: "123456"
-  RedisDB: 0
-  Concurrency: 10
-
-# 缓存示例使用的 MySQL 连接。请按本地数据库配置填写。
-# MySQLDSN: "user:password@tcp(127.0.0.1:13306)/database"
+Cache:
+  - Host: 127.0.0.1:6379
+    Pass: "123456"
 
 Telemetry:
   Name: client-api

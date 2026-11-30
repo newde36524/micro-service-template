@@ -5,9 +5,8 @@ package demo
 
 import (
 	"context"
-
-	"admin/internal/svc"
-	"admin/internal/types"
+	"micro-service-template/app/admin/internal/svc"
+	"micro-service-template/app/admin/internal/types"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )

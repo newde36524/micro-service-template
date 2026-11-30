@@ -40,3 +40,10 @@ func Response(w http.ResponseWriter, resp any, err error) {
 
 	httpx.OkJson(w, body)
 }
+
+func WithParameterError(w http.ResponseWriter, err error) {
+	var body Body
+	body.Code = xerr.PARAM_ERROR
+	body.Msg = err.Error()
+	httpx.OkJson(w, body)
+}

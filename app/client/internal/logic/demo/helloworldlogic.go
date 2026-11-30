@@ -5,9 +5,8 @@ package demo
 
 import (
 	"context"
-
-	"client/internal/svc"
-	"client/internal/types"
+	"micro-service-template/app/client/internal/svc"
+	"micro-service-template/app/client/internal/types"
 
 	"github.com/zeromicro/go-zero/core/logx"
 )
@@ -31,5 +30,6 @@ func (l *HelloWorldLogic) HelloWorld(req *types.HelloWorldReq) (resp *types.Hell
 	resp = &types.HelloWorldResp{
 		Msg: "hello world",
 	}
+	l.Info("[HelloWorldLogic] log info helloworld")
 	return
 }
