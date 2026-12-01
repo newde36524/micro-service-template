@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"micro-service-template/internal/conf"
+	"micro-service-template/internal/model"
 	"reflect"
 
 	"github.com/zeromicro/go-zero/core/stores/cache"
@@ -19,6 +20,7 @@ type Models struct {
 	conn sqlx.SqlConn
 	cc   cache.Cache
 	//todo 定义每一个model的实例字段
+	DemoUserModel model.DemoUserModel
 }
 
 func NewModels(cacheConf cache.CacheConf, dbConf conf.DBConf) *Models {
@@ -34,6 +36,7 @@ func NewModels(cacheConf cache.CacheConf, dbConf conf.DBConf) *Models {
 // generate 初始化每一个model
 func (m *Models) generate() *Models {
 	//对每个model实例字段初始化
+	m.DemoUserModel = model.NewDemoUserModel(m.conn)
 	return m.checkNil()
 }
 

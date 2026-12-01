@@ -1,0 +1,1 @@
+-- atlas:import tables/demo_user.sql

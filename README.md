@@ -35,3 +35,7 @@ client 和 admin 通过 go-zero 的 `DevServer` 分别在宿主机的 `6061` 和
 ```
 
 查询 admin 日志时使用 `{service="admin-api"}`。
+
+### MySQL 表结构管理
+
+表结构定义位于 `atlas/`。安装、预览和应用变更的步骤见 [Atlas 使用说明](atlas/README.md)。
