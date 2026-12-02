@@ -19,7 +19,8 @@
 以下命令均从仓库根目录执行。`--url` 指向要检查或修改的目标数据库，`--dev-url` 指向 Atlas 用于加载 SQL、计算差异的临时 MySQL 8 实例。使用 `docker://` 时需启动 Docker。[Atlas Dev Database 文档](https://atlasgo.io/concepts/dev-database)
 
 ## 预览并应用变更
-1. 如果要改字段名或者索引名称，那么要在sql文件内的目标字段那行上方增加 `-- atlas:renamed_from <新的名字>`,下方给出例子
+
+1. 如果要改字段名或者索引名称，那么要在sql文件内的目标字段那行上方增加 `-- atlas:renamed_from <旧名字>`,下方给出例子
 ```sql
 CREATE TABLE `demo_user` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
@@ -34,4 +35,4 @@ CREATE TABLE `demo_user` (
   UNIQUE KEY `uk_userid` (`user_id`,`delete_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='demo用户表';
 ```
-2. 改字段名、索引名、表名等严禁出现删除后再创建这个动作, 应该直接使用对应的改名语句。
+2. 改字段名、索引名、表名等严禁出现删除后再创建这个动作, 应该直接使用对应的改名语句不允许出现drop。

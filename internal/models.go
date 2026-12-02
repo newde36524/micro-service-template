@@ -42,7 +42,7 @@ func (m *Models) generate() *Models {
 
 // checkNil 检查是否有没赋值model字段
 func (m *Models) checkNil() *Models {
-	sVal := reflect.ValueOf(m)
+	sVal := reflect.ValueOf(m).Elem()
 	stype := sVal.Type()
 	for i := 0; i < sVal.NumField(); i++ {
 		if sVal.Field(i).IsZero() {

@@ -1,3 +1,2 @@
 deploy/docker-compose/data
-/app/client/logs/
-/app/admin/logs/
+logs

@@ -1,0 +1,27 @@
+Name: mqueue-job
+
+DB:
+  DataSource: root:abc123456@tcp(127.0.0.1:13306)/dev?charset=utf8mb4&parseTime=true&loc=Asia%2FShanghai
+
+Cache:
+  - Host: 127.0.0.1:6379
+    Pass: "123456"
+
+Telemetry:
+  Name: job
+  Endpoint: 127.0.0.1:4317
+  Batcher: otlpgrpc
+  Sampler: 1.0
+
+DevServer:
+  Enabled: true
+  Host: 0.0.0.0
+  Port: 6061
+  EnableMetrics: true
+  EnablePprof: false
+
+Log:
+  Mode: file
+  Encoding: plain
+  Path: logs
+  KeepDays: 7

@@ -1,11 +1,20 @@
-loki.source.file "api" {
-  targets = [
-    { __path__ = "/var/log/client/*.log", service = "client-api" },
-    { __path__ = "/var/log/admin/*.log", service = "admin-api" },
-  ]
-  file_match {
-    enabled = true
+local.file_match "apps" {
+  path_targets = [{ __path__ = "/var/log/apps/*/logs/*.log" }]
+}
+
+discovery.relabel "apps" {
+  targets = local.file_match.apps.targets
+
+  rule {
+    source_labels = ["__path__"]
+    regex         = "/var/log/apps/([^/]+)/logs/[^/]+"
+    target_label  = "service"
+    replacement   = "$1"
   }
+}
+
+loki.source.file "api" {
+  targets    = discovery.relabel.apps.output
   forward_to = [loki.write.local.receiver]
 }
 

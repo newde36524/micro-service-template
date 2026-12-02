@@ -17,8 +17,8 @@ quote = '$(subst ','"'"',$(1))'
 rebase:
 	bash script/rebase.sh $(call quote,$(TARGETBRANCH))
 
-# 默认端口 12330：make swagger API=app/client/api/client.api
-# 指定端口：make swagger API=app/client/api/client.api PORT=12331
+# 默认端口 12330：make swagger API=apps/client/api/client.api
+# 指定端口：make swagger API=apps/client/api/client.api PORT=12331
 swagger:
 	bash script/swagger.sh $(if $(strip $(PORT)),-p $(call quote,$(PORT))) $(if $(strip $(API)),$(call quote,$(API)))
 

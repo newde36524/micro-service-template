@@ -28,13 +28,13 @@ client 和 admin 通过 go-zero 的 `DevServer` 分别在宿主机的 `6061` 和
 
 ### 本地日志
 
-从 `app/client` 和 `app/admin` 各自的目录运行 `go run .`，使配置中的相对路径 `logs` 指向各自的日志目录。Alloy 读取这两个目录的 JSON 日志并发送到 Loki。访问 `/v1/helloworld` 后，在 Grafana 的 **Explore → Loki** 中选择最近 15 分钟，执行：
+从 `apps/<服务名>` 目录运行服务，并使用文件日志配置 `Log.Mode: file` 和 `Log.Path: logs`。Alloy 自动发现 `apps/<服务名>/logs/*.log` 并发送到 Loki。新增服务遵循此目录约定即可自动采集。
+
+在 Grafana 的 **Explore → Loki** 中用 `{service="<服务目录名>"}` 查询日志，例如 `{service="job"}`。访问 client 的 `/v1/helloworld` 后，可用以下查询查看对应日志：
 
 ```logql
-{service="client-api"} |= "[HelloWorldLogic] log info helloworld"
+{service="client"} |= "[HelloWorldLogic] log info helloworld"
 ```
-
-查询 admin 日志时使用 `{service="admin-api"}`。
 
 ### MySQL 表结构管理
 
