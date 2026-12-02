@@ -3,16 +3,16 @@ package jobtype
 import "github.com/hibiken/asynq"
 
 const (
-	// Financial 商户财务管理
+	// DemoTaskKey 测试任务KEY
 	DemoTaskKey = "demo:task:key"
 )
 
-// Financial 商户财务管理
+// DemoParam 测试任务参数
 type DemoParam struct {
+	Payload string `json:"payload"`
 }
 
-// NewFinancialTask 商户财务管理任务
-func NewDemoTask() (*asynq.Task, error) {
-	param := &DemoParam{}
+// NewDemoTask 测试任务
+func NewDemoTask(param DemoParam) (*asynq.Task, error) {
 	return newAsynqTask(DemoTaskKey, param)
 }

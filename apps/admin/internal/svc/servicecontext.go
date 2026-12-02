@@ -24,12 +24,9 @@ type ServiceContext struct {
 func NewServiceContext(c config.Config) *ServiceContext {
 	r := redis.MustNewRedis(c.Cache[0].RedisConf)
 	return &ServiceContext{
-		Config: c,
-		Redis:  r,
-		Models: internal.NewModels(c.Cache, c.DB),
-	}
-	return &ServiceContext{
 		Config:    c,
 		AdminAuth: middleware.NewAdminAuthMiddleware().Handle,
+		Redis:     r,
+		Models:    internal.NewModels(c.Cache, c.DB),
 	}
 }

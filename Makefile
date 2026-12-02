@@ -1,6 +1,11 @@
 # VERSION
 
-.PHONY: amend force-with-lease rebase swagger model migrate-diff
+.PHONY: init amend force-with-lease rebase swagger model migrate-diff gen_api
+
+init:
+	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+	go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
+	go install github.com/zeromicro/go-zero/tools/goctl@latest
 
 # 暂存修改后执行：make amend
 amend:
@@ -63,3 +68,19 @@ migrate-diff:
 			exit 1; \
 		fi; \
 		echo "迁移 SQL 已生成：$$migration"
+
+goctl := $(shell go env GOPATH)/bin/goctl
+
+#生成api
+gen_api:
+	find apps -type d -depth 1 -print | xargs -L 1 bash -c 'cd "$$0" && pwd && $(MAKE) api'
+
+checklint:
+ifeq (, $(shell which golangci-lint))
+	@echo 'error: golangci-lint is not installed, please exec `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest`'
+	@exit 1
+endif
+
+# go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+lint: checklint
+	golangci-lint run ./... --fix
