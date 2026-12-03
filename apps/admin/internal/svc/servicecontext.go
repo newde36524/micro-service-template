@@ -6,27 +6,30 @@ package svc
 import (
 	"micro-service-template/apps/admin/internal/config"
 	"micro-service-template/apps/admin/internal/middleware"
+	"micro-service-template/apps/sys/client/demorpc"
 	"micro-service-template/internal"
 
-	"github.com/hibiken/asynq"
 	"github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/rest"
+	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type ServiceContext struct {
 	Config           config.Config
 	AdminAuth        rest.Middleware
 	Redis            *redis.Redis
-	AsynqServer      *asynq.Server
+	DemoRPC          demorpc.DemoRPC
 	*internal.Models //模型集合
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	r := redis.MustNewRedis(c.Cache[0].RedisConf)
+	zrpcClient := zrpc.MustNewClient(c.SysRPC)
 	return &ServiceContext{
 		Config:    c,
 		AdminAuth: middleware.NewAdminAuthMiddleware().Handle,
 		Redis:     r,
+		DemoRPC:   demorpc.NewDemoRPC(zrpcClient),
 		Models:    internal.NewModels(c.Cache, c.DB),
 	}
 }

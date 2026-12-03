@@ -8,6 +8,7 @@ import (
 
 	"github.com/zeromicro/go-zero/core/stores/cache"
 	"github.com/zeromicro/go-zero/rest"
+	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type Config struct {
@@ -16,6 +17,7 @@ type Config struct {
 		AccessSecret string
 		AccessExpire int64
 	}
-	Cache cache.CacheConf
-	DB    conf.DBConf
+	SysRPC zrpc.RpcClientConf
+	Cache  cache.CacheConf
+	DB     conf.DBConf
 }

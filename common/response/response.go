@@ -3,10 +3,11 @@ package response
 import (
 	"net/http"
 
-	"micro-service-template/common/xerr"
-
 	"google.golang.org/grpc/status"
 
+	"micro-service-template/common/xerr"
+
+	"github.com/pkg/errors"
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
@@ -26,9 +27,20 @@ func Response(w http.ResponseWriter, resp any, err error) {
 		return
 	}
 
-	errcode := xerr.GLOBALERROR
+	errcode := xerr.SERVER_COMMON_ERROR
 	errmsg := "当前网络异常，请稍后再试"
+	causeErr := errors.Cause(err)                // err类型
+	if e, ok := causeErr.(*xerr.CodeError); ok { //nolint:errorlint
+		//业务强制用户需要重新登录了
+		if e.GetErrCode() == xerr.Unauthorized {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 
+		//自定义CodeError
+		errcode = e.GetErrCode()
+		errmsg = e.GetErrMsg()
+	}
 	if gstatus, ok := status.FromError(err); ok {
 		grpcCode := uint32(gstatus.Code())
 		errcode = grpcCode

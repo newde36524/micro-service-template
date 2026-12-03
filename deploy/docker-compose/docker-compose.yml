@@ -1,5 +1,24 @@
 ## 本地开发环境
 services:
+  # go-zero RPC 服务注册与发现
+  etcd:
+    image: gcr.io/etcd-development/etcd:v3.6.14
+    ports:
+      - "127.0.0.1:2379:2379"
+    entrypoint: ["/usr/local/bin/etcd"]
+    command:
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://127.0.0.1:2379
+    volumes:
+      - etcd-data:/etcd-data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etcdctl", "--endpoints=http://127.0.0.1:2379", "endpoint", "health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: always
+
   #zookeeper是kafka的依赖 - Zookeeper is the dependencies of Kafka
   zookeeper:
     image: wurstmeister/zookeeper
@@ -91,4 +110,6 @@ services:
     depends_on:
       - redis
 
+volumes:
+  etcd-data:
 

@@ -61,6 +61,15 @@ type (
 	}
 )
 
+type (
+	DemoPingReq {
+		Ping string `json:"ping"`
+	}
+	DemoPingResp {
+		Pong string `json:"pong"`
+	}
+)
+
 @server (
 	jwt:        Auth
 	prefix:     /v1
@@ -88,5 +97,9 @@ service admin-api {
 	@doc "用户列表"
 	@handler UserList
 	get /user/list (UserListReq) returns (UserListResp)
+
+	@doc "调用 DemoRPC Ping"
+	@handler DemoPing
+	post /demo/ping (DemoPingReq) returns (DemoPingResp)
 }
 

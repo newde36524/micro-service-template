@@ -1,6 +1,6 @@
 # VERSION
 
-.PHONY: init amend force-with-lease rebase swagger model migrate-diff gen_api
+.PHONY: init amend force-with-lease rebase swagger model migrate-diff gen_api docker_base_dev docker_grafana
 
 init:
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
@@ -84,3 +84,9 @@ endif
 # go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 lint: checklint
 	golangci-lint run ./... --fix
+
+docker_base_dev:
+	docker compose -f deploy/docker-compose/docker-compose.yml up -d
+
+docker_grafana:
+	docker compose -f deploy/docker-compose/docker-compose.grafana.yml up -d

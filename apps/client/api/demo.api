@@ -9,7 +9,16 @@ info (
 type (
 	HelloWorldReq  {}
 	HelloWorldResp {
-		Msg string `json:"msg"` // 返回信息
+		Content string `json:"content"` // 内容
+	}
+)
+
+type (
+	DemoPingReq {
+		Ping string `form:"ping"`
+	}
+	DemoPingResp {
+		Pong string `json:"pong"`
 	}
 )
 
@@ -23,5 +32,9 @@ service client-api {
 	@doc "hello world"
 	@handler HelloWorld
 	get /helloworld (HelloWorldReq) returns (HelloWorldResp)
+
+	@doc "调用 DemoRPC Ping"
+	@handler DemoPing
+	get /demo/ping (DemoPingReq) returns (DemoPingResp)
 }
 

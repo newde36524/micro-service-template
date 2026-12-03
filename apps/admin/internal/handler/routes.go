@@ -16,6 +16,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			[]rest.Middleware{serverCtx.AdminAuth},
 			[]rest.Route{
 				{
+					// 调用 DemoRPC Ping
+					Method:  http.MethodPost,
+					Path:    "/demo/ping",
+					Handler: demo.DemoPingHandler(serverCtx),
+				},
+				{
 					// 新增用户
 					Method:  http.MethodPost,
 					Path:    "/user/add",

@@ -2,7 +2,7 @@
 
 #### 一: 依赖的第三方服务
 
-- 相关的依赖如`redis` 、`asynq`、`model`等字段定义和实例需要放到各自项目的`svc.ServiceContext` 中，严禁在其他地方导出都有实例化代码
+- 相关的依赖如`redis` 、`asynq`、`model`等字段定义和实例需要放到各自项目的`svc.ServiceContext` 中，严禁在其他地方到处都有实例化代码
 
 #### 二: 代码风格
 
@@ -29,3 +29,4 @@
 - 对于数据库迁移需要执行根目录 `make migrate-diff`命令，生成的迁移文件禁止直接修改，这用于检查本次开发对数据库做出了哪些变更。
 
 #### 五: RPC
+引用 [sys](./apps/sys/readme.md)

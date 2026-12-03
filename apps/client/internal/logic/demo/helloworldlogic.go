@@ -28,7 +28,7 @@ func NewHelloWorldLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HelloW
 
 func (l *HelloWorldLogic) HelloWorld(req *types.HelloWorldReq) (resp *types.HelloWorldResp, err error) {
 	resp = &types.HelloWorldResp{
-		Msg: "hello world",
+		Content: "hello world",
 	}
 	l.Info("[HelloWorldLogic] log info helloworld")
 	return

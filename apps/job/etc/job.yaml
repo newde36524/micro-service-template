@@ -1,5 +1,9 @@
 Name: mqueue-job
 
+SysRpc:
+  Target: 0.0.0.0:18080
+  NonBlock: true
+
 DB:
   DataSource: root:abc123456@tcp(127.0.0.1:13306)/dev?charset=utf8mb4&parseTime=true&loc=Asia%2FShanghai
 

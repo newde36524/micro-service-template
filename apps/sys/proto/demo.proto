@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package sys;
+option go_package="micro-service-template/apps/sys/pb/demo";
+
+import "sys.proto";
+
+service DemoRPC {
+  rpc Ping(sys.Request) returns(sys.Response);
+}

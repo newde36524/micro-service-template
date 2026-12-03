@@ -15,6 +15,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(
 		[]rest.Route{
 			{
+				// 调用 DemoRPC Ping
+				Method:  http.MethodGet,
+				Path:    "/demo/ping",
+				Handler: demo.DemoPingHandler(serverCtx),
+			},
+			{
 				// hello world
 				Method:  http.MethodGet,
 				Path:    "/helloworld",
