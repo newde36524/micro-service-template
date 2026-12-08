@@ -17,22 +17,23 @@
    ```
 4. 每张表必须包含指定的基础字段，例如：
 
-  ```sql
+```sql
   CREATE TABLE `<tablename>` (
     `id` bigint(20) NOT NULL AUTO_INCREMENT,
     `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `del_state` tinyint(4) NOT NULL DEFAULT '0' COMMENT '删除状态：0-未删除 1-已删除',
+    `del_state` bigint(20) NOT NULL DEFAULT '0' COMMENT '删除状态：0-未删除 1-已删除',
     `delete_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '删除时间',
     PRIMARY KEY (`id`)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='表备注';
-  ```
+```
 
 以下命令均从仓库根目录执行。`--url` 指向要检查或修改的目标数据库，`--dev-url` 指向 Atlas 用于加载 SQL、计算差异的临时 MySQL 8 实例。使用 `docker://` 时需启动 Docker。[Atlas Dev Database 文档](https://atlasgo.io/concepts/dev-database)
 
 ## 预览并应用变更
 
 1. 如果要改字段名或者索引名称，那么要在sql文件内的目标字段那行上方增加 `-- atlas:renamed_from <旧名字>`,下方给出例子
+
 ```sql
 CREATE TABLE `demo_user` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
@@ -47,4 +48,5 @@ CREATE TABLE `demo_user` (
   UNIQUE KEY `uk_userid` (`user_id`,`delete_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='demo用户表';
 ```
+
 2. 改字段名、索引名、表名等严禁出现删除后再创建这个动作, 应该直接使用对应的改名语句不允许出现drop。
