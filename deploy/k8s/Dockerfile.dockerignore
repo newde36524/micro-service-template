@@ -1,0 +1,9 @@
+**
+!go.mod
+!go.sum
+!apps/
+!common/
+!domain/
+!internal/
+apps/**/etc/
+apps/**/logs/

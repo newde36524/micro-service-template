@@ -27,3 +27,5 @@ flowchart LR
 MySQL 存储业务数据，Atlas 管理表结构变更。Redis 提供缓存和 Asynq 任务队列。开发环境通过 Docker Compose 管理基础依赖和可观测性组件，可在 Grafana 中查看指标、链路追踪和日志。
 
 开发约定与常用命令见 [AGENTS.md](AGENTS.md)。
+
+双节点部署见 [Kubernetes 部署说明](deploy/k8s/README.md)。

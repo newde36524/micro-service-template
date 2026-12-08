@@ -1,0 +1,260 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: client
+  template:
+    metadata:
+      labels:
+        app: client
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: microservice-app
+          command: ["/app/client"]
+          args: ["-f", "/conf/client.json"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+              readOnly: true
+          ports:
+            - name: http
+              containerPort: 9002
+          readinessProbe:
+            tcpSocket:
+              port: 9002
+            periodSeconds: 5
+      volumes:
+        - name: config
+          secret:
+            secretName: client-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: client
+spec:
+  selector:
+    app: client
+  ports:
+    - name: http
+      port: 9002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: admin
+  template:
+    metadata:
+      labels:
+        app: admin
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: microservice-app
+          command: ["/app/admin"]
+          args: ["-f", "/conf/admin.json"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+              readOnly: true
+          ports:
+            - name: http
+              containerPort: 9001
+          readinessProbe:
+            tcpSocket:
+              port: 9001
+            periodSeconds: 5
+      volumes:
+        - name: config
+          secret:
+            secretName: admin-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin
+spec:
+  selector:
+    app: admin
+  ports:
+    - name: http
+      port: 9001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sys
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sys
+  template:
+    metadata:
+      labels:
+        app: sys
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: microservice-app
+          command: ["/app/sys"]
+          args: ["-f", "/conf/sys.json"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+              readOnly: true
+          ports:
+            - name: grpc
+              containerPort: 18080
+          readinessProbe:
+            tcpSocket:
+              port: 18080
+            periodSeconds: 5
+      volumes:
+        - name: config
+          secret:
+            secretName: sys-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sys
+spec:
+  selector:
+    app: sys
+  ports:
+    - name: grpc
+      port: 18080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: job
+  template:
+    metadata:
+      labels:
+        app: job
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: microservice-app
+          command: ["/app/job"]
+          args: ["-f", "/conf/job.json"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: job-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scheduler
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: scheduler
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: microservice-app
+          command: ["/app/scheduler"]
+          args: ["-f", "/conf/scheduler.json"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: scheduler-config
