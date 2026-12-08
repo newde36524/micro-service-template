@@ -42,6 +42,19 @@
 ## 数据库、迁移与 Model
 
 - 表结构 SQL 放在 `atlas/tables/`。新增表时，在 `atlas/schema.sql` 添加对应的导入语句，例如 `-- atlas:import tables/demo_user.sql`。
+- 每张表必须包含指定的基础字段，例如：
+
+  ```sql
+  CREATE TABLE `demo_user` (
+    `id` bigint(20) NOT NULL AUTO_INCREMENT,
+    `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `del_state` tinyint(4) NOT NULL DEFAULT '0' COMMENT '删除状态：0-未删除 1-已删除',
+    `delete_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '删除时间',
+    PRIMARY KEY (`id`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='demo用户表';
+  ```
+
 - 重命名字段或索引时，在对应定义的上一行添加 `-- atlas:renamed_from <oldname>`，例如：
 
   ```sql
