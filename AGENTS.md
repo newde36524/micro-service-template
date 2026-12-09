@@ -56,10 +56,11 @@ GET /v1/yyy/yyy
 
 ## HTTP API
 
-- HTTP 接口使用 `GET` 和 `POST`。新增接口、字段或调整路由时，修改所属项目 `api/` 中的 `.api` 文件。
-- 在对应项目目录执行 `make api`。从仓库根目录可执行 `make -C apps/client api` 或 `make -C apps/admin api`。生成后在 logic 层实现业务。
-- handler、路由和请求响应类型通过 goctl 生成。logic 确需访问 `http.ResponseWriter` 或 `*http.Request` 时，允许修改对应 handler，将所需参数传给 logic。通用生成规则在 `deploy/goctl/template/` 维护。
-- 新增路由时，通过 `.api` 的 `@server` 分组配置路由前缀、JWT 和中间件。
+- HTTP 接口使用 `GET` 和 `POST`。新增接口、字段或调整路由时，修改所属项目 `api/` 中的 `.api` 文件，并为请求参数和响应字段注明用途。
+- 通过 `.api` 的 `@server` 分组配置路由前缀、JWT 和中间件。
+- 使用 goctl 生成 handler、路由和请求响应类型。在所属项目执行 `make api`，或在仓库根目录执行 `make -C apps/client api` 或 `make -C apps/admin api`。通用生成规则维护在 `deploy/goctl/template/`。
+- go-zero HTTP 调用链为 `routes → handler → logic`。handler 负责接收请求并调用 logic，业务逻辑放在 logic 层。
+- 严禁手工修改 goctl 生成的 handler。logic 确需访问 `http.ResponseWriter` 或 `*http.Request` 时，handler 中的改动仅限于将所需参数传给 logic。
 
 ## RPC
 
@@ -115,7 +116,7 @@ GET /v1/yyy/yyy
 ## 验证
 
 - 修改接口或 RPC 定义后，运行对应的 `make api`，检查生成结果与预期一致。
-- 每个功能必须新增或补充测试用例，枚举并覆盖所有边界情况。
+- 每个功能必须新增或补充测试用例，枚举并覆盖所有边界情况。单元测试文件（`*_test.go`）与被测代码放在同一目录。
 - Go 代码先用 `gofmt` 格式化改动的手写文件，再对受影响的项目及调用方运行 `go test`。例如 RPC 变更可运行 `go test ./apps/sys/... ./apps/client/... ./apps/admin/... ./apps/job/...`。
 - 在仓库根目录执行 `make lint`，使用 `golangci-lint run ./... --fix` 检查 Go 代码并自动修复可修复的问题。运行前确保 `golangci-lint` 已安装并位于 `PATH`，运行后检查自动修复产生的差异。
 
