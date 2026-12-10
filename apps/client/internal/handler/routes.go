@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	demo "micro-service-template/apps/client/internal/handler/demo"
+	governance "micro-service-template/apps/client/internal/handler/governance"
 	user "micro-service-template/apps/client/internal/handler/user"
 	"micro-service-template/apps/client/internal/svc"
 
@@ -28,6 +29,54 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			},
 		},
 		rest.WithPrefix("/v1"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				// 熔断演示
+				Method:  http.MethodGet,
+				Path:    "/breaker",
+				Handler: governance.BreakerHandler(serverCtx),
+			},
+			{
+				// 降级演示
+				Method:  http.MethodGet,
+				Path:    "/fallback",
+				Handler: governance.FallbackHandler(serverCtx),
+			},
+			{
+				// 限流演示
+				Method:  http.MethodGet,
+				Path:    "/limit",
+				Handler: governance.LimitHandler(serverCtx),
+			},
+			{
+				// 记录 Counter Vec
+				Method:  http.MethodPost,
+				Path:    "/metrics/counter",
+				Handler: governance.CounterVecHandler(serverCtx),
+			},
+			{
+				// 记录 Gauge Vec
+				Method:  http.MethodPost,
+				Path:    "/metrics/gauge",
+				Handler: governance.GaugeVecHandler(serverCtx),
+			},
+			{
+				// 记录 Histogram Vec
+				Method:  http.MethodPost,
+				Path:    "/metrics/histogram",
+				Handler: governance.HistogramVecHandler(serverCtx),
+			},
+			{
+				// 记录 Summary Vec
+				Method:  http.MethodPost,
+				Path:    "/metrics/summary",
+				Handler: governance.SummaryVecHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/v1/governance"),
 	)
 
 	server.AddRoutes(

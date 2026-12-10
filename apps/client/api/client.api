@@ -11,6 +11,7 @@ info (
 
 import (
 	"demo.api"
+	"governance.api"
 	"user.api"
 )
 

@@ -16,6 +16,12 @@ type HelloWorldResp struct {
 	Content string `json:"content"` // 内容
 }
 
+type HistogramVecReq struct {
+	MetricVectorReq
+	Buckets     []float64         `json:"buckets,optional"`     // 直方图桶边界
+	ConstLabels map[string]string `json:"constLabels,optional"` // 固定标签
+}
+
 type LoginReq struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -24,6 +30,21 @@ type LoginReq struct {
 type LoginResp struct {
 	Token    string `json:"token"`
 	ExpireAt int64  `json:"expireAt"`
+}
+
+type MetricVectorReq struct {
+	Value       float64  `json:"value"`                // 本次写入的数值
+	LabelValues []string `json:"labelValues,optional"` // 按 labels 顺序提供的标签值
+	Namespace   string   `json:"namespace,optional"`   // 指标命名空间
+	Subsystem   string   `json:"subsystem,optional"`   // 子系统名
+	Name        string   `json:"name"`                 // 指标名
+	Help        string   `json:"help"`                 // 指标说明
+	Labels      []string `json:"labels,optional"`      // 可变标签名
+}
+
+type SummaryVecReq struct {
+	MetricVectorReq
+	Objectives map[string]float64 `json:"objectives,optional"` // 分位数与允许误差
 }
 
 type UserInfoResp struct {

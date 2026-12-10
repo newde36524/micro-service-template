@@ -1,0 +1,62 @@
+@baseUrl = http://127.0.0.1:19002
+
+GET {{baseUrl}}/v1/helloworld
+
+### 注册 Gauge Vec
+POST {{baseUrl}}/v1/governance/metrics/gauge
+Content-Type: application/json
+
+{
+    "namespace": "micro_service_template",
+    "subsystem": "gauge_test",
+    "name": "first",
+    "help": "测试 Gauge",
+    "labels": ["label1"],
+    "labelValues": ["demo"],
+    "value": 42
+}
+
+### 注册 Counter Vec
+POST {{baseUrl}}/v1/governance/metrics/counter
+Content-Type: application/json
+
+{
+    "namespace": "micro_service_template",
+    "subsystem": "counter_test",
+    "name": "requests_total",
+    "help": "测试 Counter",
+    "labels": ["label1"],
+    "labelValues": ["demo"],
+    "value": 3
+}
+
+### 注册 Histogram Vec
+POST {{baseUrl}}/v1/governance/metrics/histogram
+Content-Type: application/json
+
+{
+    "namespace": "micro_service_template",
+    "subsystem": "histogram_test",
+    "name": "duration_seconds",
+    "help": "测试 Histogram",
+    "labels": ["label1"],
+    "labelValues": ["demo"],
+    "value": 0.25,
+    "buckets": [0.1, 0.5, 1],
+    "constLabels": {"environment": "test"}
+}
+
+### 注册 Summary Vec
+POST {{baseUrl}}/v1/governance/metrics/summary
+Content-Type: application/json
+
+{
+    "namespace": "micro_service_template",
+    "subsystem": "summary_test",
+    "name": "duration_seconds",
+    "help": "测试 Summary",
+    "labels": ["label1"],
+    "labelValues": ["demo"],
+    "value": 0.75,
+    "objectives": {"0.95": 0.01}
+}

@@ -1,0 +1,58 @@
+syntax = "v1"
+
+type (
+	MetricVectorReq {
+		Value       float64  `json:"value"` // 本次写入的数值
+		LabelValues []string `json:"labelValues,optional"` // 按 labels 顺序提供的标签值
+		Namespace   string   `json:"namespace,optional"` // 指标命名空间
+		Subsystem   string   `json:"subsystem,optional"` // 子系统名
+		Name        string   `json:"name"` // 指标名
+		Help        string   `json:"help"` // 指标说明
+		Labels      []string `json:"labels,optional"` // 可变标签名
+	}
+	HistogramVecReq {
+		MetricVectorReq
+		Buckets     []float64         `json:"buckets,optional"` // 直方图桶边界
+		ConstLabels map[string]string `json:"constLabels,optional"` // 固定标签
+	}
+	SummaryVecReq {
+		MetricVectorReq
+		Objectives map[string]float64 `json:"objectives,optional"` // 分位数与允许误差
+	}
+)
+
+@server (
+	prefix: /v1/governance
+	group:  governance
+	tags:   "微服务治理"
+)
+service client-api {
+	@doc "熔断演示"
+	@handler Breaker
+	get /breaker
+
+	@doc "限流演示"
+	@handler Limit
+	get /limit
+
+	@doc "降级演示"
+	@handler Fallback
+	get /fallback
+
+	@doc "记录 Gauge Vec"
+	@handler GaugeVec
+	post /metrics/gauge (MetricVectorReq)
+
+	@doc "记录 Counter Vec"
+	@handler CounterVec
+	post /metrics/counter (MetricVectorReq)
+
+	@doc "记录 Histogram Vec"
+	@handler HistogramVec
+	post /metrics/histogram (HistogramVecReq)
+
+	@doc "记录 Summary Vec"
+	@handler SummaryVec
+	post /metrics/summary (SummaryVecReq)
+}
+
