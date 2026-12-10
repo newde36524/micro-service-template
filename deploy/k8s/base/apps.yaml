@@ -37,6 +37,8 @@ spec:
           ports:
             - name: http
               containerPort: 9002
+            - name: metrics
+              containerPort: 9101
           readinessProbe:
             tcpSocket:
               port: 9002
@@ -56,6 +58,8 @@ spec:
   ports:
     - name: http
       port: 9002
+    - name: metrics
+      port: 9101
 ---
 apiVersion: apps/v1
 kind: Deployment

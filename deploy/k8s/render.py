@@ -22,6 +22,7 @@ def credential(name, min_length):
 
 def application_configs(work, mysql_password, redis_password):
     configs = []
+    trace_endpoint = os.environ.get("OTLP_GRPC_ENDPOINT")
     for app, port in (("client", 9002), ("admin", 9001), ("sys", 18080),
                       ("job", None), ("scheduler", None)):
         config = {
@@ -29,6 +30,10 @@ def application_configs(work, mysql_password, redis_password):
             "Log": {"Mode": "console"},
             "Cache": [{"Host": "redis:6379", "Pass": redis_password}],
         }
+        if trace_endpoint:
+            config["Telemetry"] = {
+                "Name": app, "Endpoint": trace_endpoint, "Batcher": "otlpgrpc", "Sampler": 1.0,
+            }
         if app != "scheduler":
             config["DB"] = {
                 "DataSource": f"microservice:{mysql_password}@tcp(mysql:3306)/microservice"
@@ -38,6 +43,8 @@ def application_configs(work, mysql_password, redis_password):
             config["SysRPC"] = {"Endpoints": ["sys:18080"], "NonBlock": True}
         if app in ("client", "admin"):
             config.update(Host="0.0.0.0", Port=port)
+            if app == "client":
+                config["Prometheus"] = {"Host": "0.0.0.0", "Port": 9101, "Path": "/metrics"}
             config["Auth"] = {"AccessSecret": credential(f"{app.upper()}_JWT_SECRET", 32),
                               "AccessExpire": 86400}
         if app == "sys":
