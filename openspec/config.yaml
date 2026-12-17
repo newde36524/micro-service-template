@@ -1,0 +1,20 @@
+schema: spec-driven
+
+context: |
+  Language: zh-CN
+  All artifacts must be written in zh-CN.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+skillsScope: project
+
+rules:
+  design:
+    - 按 AGENTS.md 的专题规范检查调用方和投递方，说明现有行为、实现差异、HTTP API 与数据库影响及兼容方案。
+  tasks:
+    - 为验收场景和边界条件安排测试，列出涉及的代码生成、调用方测试及项目验证步骤。
+operations:
+  apply:
+    guidance:
+      - 修改代码前核对用户已确认当前设计。实质变更按 AGENTS.md 更新并重新确认。
+  archive:
+    guidance:
+      - 核对任务、验收场景、项目验证和严格校验结果，全部通过后归档。
