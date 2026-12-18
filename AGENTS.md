@@ -57,6 +57,10 @@
 | 涉及 Asynq 任务定义、投递、执行、重试、定时调度或 Kafka 领域事件 | [异步任务与定时调度](docs/development/async-tasks.md) |
 | 涉及表结构、字段、索引、Atlas 迁移、model、数据库查询或事务 | [数据库、迁移与 Model](docs/development/database.md) |
 
+## Makefile
+
+- 保持根目录及各子项目的 Makefile 原有逻辑。仅在确认 Makefile 中的命令调用有误时，才可对出错的调用做最小修改。若是执行 `make` 时的参数或工作目录有误，应纠正调用方式。
+
 ## 验证
 
 纯文档改动检查链接、示例和格式。配置或技能改动验证实际加载结果。以下步骤适用于 Go 开发。

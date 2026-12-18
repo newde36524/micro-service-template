@@ -24,9 +24,17 @@
   ```
 
 - 在仓库根目录直接执行 `make migrate-diff`，以已初始化的本地开发数据库为基线生成迁移，检查 SQL 和 `atlas.sum` 的变更，禁止修改生成的迁移文件和文件名称。
-- 在仓库根目录执行 `make model TABLE=<表名>` 生成 model，并按需更新 `internal/models.go` 中的字段和初始化。禁止手动修改 `*_gen.go`。
+
+## Model 层数据库操作
+
+- 在仓库根目录执行 `make model TABLE=<表名>` 生成 model，并按需更新 `internal/models.go` 中的字段和初始化。禁止手动修改 `*_gen.go`，不得修改 `.tpl` 模板。需要定制生成方法的行为时，在对应手写 model 上覆盖该方法。
 - 自定义数据库读写方法放在对应数据表的 `<表名>model.go`。跨表事务可以共用事务入口，各表的 SQL 由对应 model 文件维护。
 - 业务代码通过 `svcCtx.Models.XXXModel` 调用所有数据库操作，包括事务内的读写。
+
+- 自定义查询优先从 model 的 `SelectBuilder()` 开始，使用 `github.com/Masterminds/squirrel` 构造条件。查询完整记录时可用 `sqlxutil.Get` 或 `sqlxutil.List`。
+- 只查部分字段时，用 `.Columns(...)` 明确指定列。使用与查询列匹配的结果结构，或用 sqlx 的 `QueryRowPartialCtx`、`QueryRowsPartialCtx` 接收结果。不要用部分字段的查询结果做整行更新。
+- 自定义更新优先使用 `squirrel.Update(m.table)` 构造更新语句，通过 model 的 `UpdateBuilderCtx` 执行。
+- 事务内的读写必须使用传入的同一个 `sqlx.Session`。需要加行锁时，一般情况下只允许使用主键或唯一索引来查数据，在查询上追加 `.Suffix("FOR UPDATE")`，并在同一事务内完成状态判断和更新。
 
 ## 查询与事务
 
