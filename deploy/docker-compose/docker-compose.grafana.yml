@@ -8,6 +8,7 @@ services:
 
   tempo:
     image: grafana/tempo:2.9.0
+    restart: unless-stopped
     command: ["-config.file=/etc/tempo.yaml"]
     depends_on:
       tempo-init:
@@ -20,6 +21,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.5.1
+    restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -30,6 +32,7 @@ services:
 
   loki:
     image: grafana/loki:3.5.8
+    restart: unless-stopped
     command: ["-config.file=/etc/loki/config.yaml"]
     volumes:
       - ./grafana/loki.yaml:/etc/loki/config.yaml:ro
@@ -37,6 +40,7 @@ services:
 
   alloy:
     image: grafana/alloy:v1.12.0
+    restart: unless-stopped
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
     depends_on:
       - loki
@@ -47,6 +51,7 @@ services:
 
   grafana:
     image: grafana/grafana:12.3.1
+    restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: "123456"
