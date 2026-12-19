@@ -1,0 +1,4 @@
+interface:
+  display_name: "Grafana 日志诊断"
+  short_description: "按项目或全局检查 Loki 错误日志，定位原因并提出待确认的修复方案"
+  default_prompt: "使用 $grafana-log-review 检查所有项目最近一小时的错误，给出原因、证据和建议，等待我决定。"
