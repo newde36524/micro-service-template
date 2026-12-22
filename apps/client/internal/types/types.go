@@ -26,6 +26,15 @@ type LoginResp struct {
 	ExpireAt int64  `json:"expireAt"`
 }
 
+type SendDataReq struct {
+	DeviceId string `json:"deviceId"` // 设备 ID，1 至 64 个字母、数字、下划线或短横线
+	Data     string `json:"data"`     // UTF-8 文本，1 至 4096 字节
+}
+
+type SendDataResp struct {
+	Accepted bool `json:"accepted"` // true 表示异步写入已受理
+}
+
 type UserInfoResp struct {
 	UserId   string `json:"userId"`
 	Username string `json:"username"`

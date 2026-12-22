@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	demo "micro-service-template/apps/client/internal/handler/demo"
+	device "micro-service-template/apps/client/internal/handler/device"
 	user "micro-service-template/apps/client/internal/handler/user"
 	"micro-service-template/apps/client/internal/svc"
 
@@ -25,6 +26,18 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Method:  http.MethodGet,
 				Path:    "/helloworld",
 				Handler: demo.HelloWorldHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/v1"),
+	)
+
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				// 向在线设备下发文本
+				Method:  http.MethodPost,
+				Path:    "/device/send",
+				Handler: device.SendDataHandler(serverCtx),
 			},
 		},
 		rest.WithPrefix("/v1"),

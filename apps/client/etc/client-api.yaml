@@ -36,3 +36,7 @@ Log:
   Encoding: plain
   Path: logs
   KeepDays: 7
+
+ListenerRPC:
+  Target: 127.0.0.1:18081
+  NonBlock: true

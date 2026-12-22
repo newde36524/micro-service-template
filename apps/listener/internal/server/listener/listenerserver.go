@@ -27,3 +27,9 @@ func (s *ListenerServer) Ping(ctx context.Context, in *pb.Request) (*pb.Response
 	l := listenerlogic.NewPingLogic(ctx, s.svcCtx)
 	return l.Ping(in)
 }
+
+// 向指定在线设备提交文本，离线或提交失败返回错误。
+func (s *ListenerServer) SendData(ctx context.Context, in *pb.SendDataRequest) (*pb.SendDataResponse, error) {
+	l := listenerlogic.NewSendDataLogic(ctx, s.svcCtx)
+	return l.SendData(in)
+}

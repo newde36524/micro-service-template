@@ -1,0 +1,22 @@
+syntax = "v1"
+
+type (
+	SendDataReq {
+		DeviceId string `json:"deviceId"` // 设备 ID，1 至 64 个字母、数字、下划线或短横线
+		Data     string `json:"data"` // UTF-8 文本，1 至 4096 字节
+	}
+	SendDataResp {
+		Accepted bool `json:"accepted"` // true 表示异步写入已受理
+	}
+)
+
+@server (
+	prefix: /v1
+	group:  device
+)
+service client-api {
+	@doc "向在线设备下发文本"
+	@handler SendData
+	post /device/send (SendDataReq) returns (SendDataResp)
+}
+

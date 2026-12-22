@@ -57,15 +57,17 @@ func (n *netServerImpl) Regist(handler any) {
 	n.eventEngine.Regist(handler)
 }
 
+// Send 按远端地址提交完整帧，返回离线或异步写入错误。
 func (n *netServerImpl) Send(remoteAddr string, buf []byte) error {
 	conn, ok := n.eventEngine.connMap.Load(remoteAddr)
 	if !ok {
 		return ErrConnNotFound
 	}
-	if c, ok := conn.(gnet.Conn); ok {
-		return c.AsyncWrite(buf, nil)
+	c, ok := conn.(gnet.Conn)
+	if !ok {
+		return ErrConnNotFound
 	}
-	return nil
+	return c.AsyncWrite(buf, nil)
 }
 
 func (n *netServerImpl) Close(remoteAddr string) error {

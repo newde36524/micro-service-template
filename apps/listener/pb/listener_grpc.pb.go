@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Listener_Ping_FullMethodName = "/listener.Listener/Ping"
+	Listener_Ping_FullMethodName     = "/listener.Listener/Ping"
+	Listener_SendData_FullMethodName = "/listener.Listener/SendData"
 )
 
 // ListenerClient is the client API for Listener service.
@@ -27,6 +28,8 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ListenerClient interface {
 	Ping(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error)
+	// 向指定在线设备提交文本，离线或提交失败返回错误。
+	SendData(ctx context.Context, in *SendDataRequest, opts ...grpc.CallOption) (*SendDataResponse, error)
 }
 
 type listenerClient struct {
@@ -47,11 +50,23 @@ func (c *listenerClient) Ping(ctx context.Context, in *Request, opts ...grpc.Cal
 	return out, nil
 }
 
+func (c *listenerClient) SendData(ctx context.Context, in *SendDataRequest, opts ...grpc.CallOption) (*SendDataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendDataResponse)
+	err := c.cc.Invoke(ctx, Listener_SendData_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ListenerServer is the server API for Listener service.
 // All implementations must embed UnimplementedListenerServer
 // for forward compatibility.
 type ListenerServer interface {
 	Ping(context.Context, *Request) (*Response, error)
+	// 向指定在线设备提交文本，离线或提交失败返回错误。
+	SendData(context.Context, *SendDataRequest) (*SendDataResponse, error)
 	mustEmbedUnimplementedListenerServer()
 }
 
@@ -64,6 +79,9 @@ type UnimplementedListenerServer struct{}
 
 func (UnimplementedListenerServer) Ping(context.Context, *Request) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ping not implemented")
+}
+func (UnimplementedListenerServer) SendData(context.Context, *SendDataRequest) (*SendDataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendData not implemented")
 }
 func (UnimplementedListenerServer) mustEmbedUnimplementedListenerServer() {}
 func (UnimplementedListenerServer) testEmbeddedByValue()                  {}
@@ -104,6 +122,24 @@ func _Listener_Ping_Handler(srv interface{}, ctx context.Context, dec func(inter
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Listener_SendData_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendDataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ListenerServer).SendData(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Listener_SendData_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ListenerServer).SendData(ctx, req.(*SendDataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Listener_ServiceDesc is the grpc.ServiceDesc for Listener service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -114,6 +150,10 @@ var Listener_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ping",
 			Handler:    _Listener_Ping_Handler,
+		},
+		{
+			MethodName: "SendData",
+			Handler:    _Listener_SendData_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

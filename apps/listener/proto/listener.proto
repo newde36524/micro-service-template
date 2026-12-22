@@ -13,4 +13,17 @@ message Response {
 
 service Listener {
   rpc Ping(Request) returns(Response);
+  // 向指定在线设备提交文本，离线或提交失败返回错误。
+  rpc SendData(SendDataRequest) returns (SendDataResponse);
+}
+
+// 按在线设备 ID 下发文本。
+message SendDataRequest {
+  string device_id = 1; // 1 至 64 个字母、数字、下划线或短横线
+  string data = 2; // UTF-8 文本，1 至 4096 字节
+}
+
+// 表示异步写入受理状态。
+message SendDataResponse {
+  bool accepted = 1; // true 表示已提交写入
 }

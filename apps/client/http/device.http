@@ -1,0 +1,10 @@
+
+ 
+POST http://localhost:9002/v1/device/send
+Content-Type: application/json
+
+{
+    "deviceId":"zsk999",
+    "data":"test msgccccc"		
+}
+###

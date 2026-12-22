@@ -109,6 +109,104 @@ func (x *Response) GetPong() string {
 	return ""
 }
 
+// 按在线设备 ID 下发文本。
+type SendDataRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"` // 1 至 64 个字母、数字、下划线或短横线
+	Data          string                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`                         // UTF-8 文本，1 至 4096 字节
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendDataRequest) Reset() {
+	*x = SendDataRequest{}
+	mi := &file_listener_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendDataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendDataRequest) ProtoMessage() {}
+
+func (x *SendDataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_listener_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendDataRequest.ProtoReflect.Descriptor instead.
+func (*SendDataRequest) Descriptor() ([]byte, []int) {
+	return file_listener_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SendDataRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *SendDataRequest) GetData() string {
+	if x != nil {
+		return x.Data
+	}
+	return ""
+}
+
+// 表示异步写入受理状态。
+type SendDataResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"` // true 表示已提交写入
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendDataResponse) Reset() {
+	*x = SendDataResponse{}
+	mi := &file_listener_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendDataResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendDataResponse) ProtoMessage() {}
+
+func (x *SendDataResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_listener_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendDataResponse.ProtoReflect.Descriptor instead.
+func (*SendDataResponse) Descriptor() ([]byte, []int) {
+	return file_listener_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SendDataResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
 var File_listener_proto protoreflect.FileDescriptor
 
 const file_listener_proto_rawDesc = "" +
@@ -117,9 +215,15 @@ const file_listener_proto_rawDesc = "" +
 	"\aRequest\x12\x12\n" +
 	"\x04ping\x18\x01 \x01(\tR\x04ping\"\x1e\n" +
 	"\bResponse\x12\x12\n" +
-	"\x04pong\x18\x01 \x01(\tR\x04pong29\n" +
+	"\x04pong\x18\x01 \x01(\tR\x04pong\"B\n" +
+	"\x0fSendDataRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\tR\x04data\".\n" +
+	"\x10SendDataResponse\x12\x1a\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted2|\n" +
 	"\bListener\x12-\n" +
-	"\x04Ping\x12\x11.listener.Request\x1a\x12.listener.ResponseB)Z'micro-service-template/apps/listener/pbb\x06proto3"
+	"\x04Ping\x12\x11.listener.Request\x1a\x12.listener.Response\x12A\n" +
+	"\bSendData\x12\x19.listener.SendDataRequest\x1a\x1a.listener.SendDataResponseB)Z'micro-service-template/apps/listener/pbb\x06proto3"
 
 var (
 	file_listener_proto_rawDescOnce sync.Once
@@ -133,16 +237,20 @@ func file_listener_proto_rawDescGZIP() []byte {
 	return file_listener_proto_rawDescData
 }
 
-var file_listener_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_listener_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_listener_proto_goTypes = []any{
-	(*Request)(nil),  // 0: listener.Request
-	(*Response)(nil), // 1: listener.Response
+	(*Request)(nil),          // 0: listener.Request
+	(*Response)(nil),         // 1: listener.Response
+	(*SendDataRequest)(nil),  // 2: listener.SendDataRequest
+	(*SendDataResponse)(nil), // 3: listener.SendDataResponse
 }
 var file_listener_proto_depIdxs = []int32{
 	0, // 0: listener.Listener.Ping:input_type -> listener.Request
-	1, // 1: listener.Listener.Ping:output_type -> listener.Response
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
+	2, // 1: listener.Listener.SendData:input_type -> listener.SendDataRequest
+	1, // 2: listener.Listener.Ping:output_type -> listener.Response
+	3, // 3: listener.Listener.SendData:output_type -> listener.SendDataResponse
+	2, // [2:4] is the sub-list for method output_type
+	0, // [0:2] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -159,7 +267,7 @@ func file_listener_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_listener_proto_rawDesc), len(file_listener_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

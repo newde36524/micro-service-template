@@ -3,11 +3,12 @@ package main
 import (
 	"flag"
 	"fmt"
+	"log"
 
 	"micro-service-template/apps/listener/internal/config"
-	"micro-service-template/apps/listener/internal/server"
+	server "micro-service-template/apps/listener/internal/server/listener"
 	"micro-service-template/apps/listener/internal/svc"
-	"micro-service-template/apps/listener/listener"
+	listener "micro-service-template/apps/listener/pb"
 
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/service"
@@ -35,7 +36,11 @@ func main() {
 	defer s.Stop()
 
 	defer ctx.NetServer.Stop() //nolint: errcheck
-	go ctx.NetServer.Start()   //nolint: errcheck
+	go func() {
+		if err := ctx.NetServer.Start(); err != nil {
+			log.Fatalf("TCP 监听失败: %v", err)
+		}
+	}()
 
 	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
 	s.Start()

@@ -14,11 +14,15 @@ import (
 )
 
 type (
-	Request  = pb.Request
-	Response = pb.Response
+	Request          = pb.Request
+	Response         = pb.Response
+	SendDataRequest  = pb.SendDataRequest
+	SendDataResponse = pb.SendDataResponse
 
 	Listener interface {
 		Ping(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error)
+		// 向指定在线设备提交文本，离线或提交失败返回错误。
+		SendData(ctx context.Context, in *SendDataRequest, opts ...grpc.CallOption) (*SendDataResponse, error)
 	}
 
 	defaultListener struct {
@@ -35,4 +39,10 @@ func NewListener(cli zrpc.Client) Listener {
 func (m *defaultListener) Ping(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error) {
 	client := pb.NewListenerClient(m.cli.Conn())
 	return client.Ping(ctx, in, opts...)
+}
+
+// 向指定在线设备提交文本，离线或提交失败返回错误。
+func (m *defaultListener) SendData(ctx context.Context, in *SendDataRequest, opts ...grpc.CallOption) (*SendDataResponse, error) {
+	client := pb.NewListenerClient(m.cli.Conn())
+	return client.SendData(ctx, in, opts...)
 }

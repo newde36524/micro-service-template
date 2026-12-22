@@ -167,17 +167,40 @@ func newConnMapHandler() *ConnMapHandler {
 	return &ConnMapHandler{}
 }
 
-func (h *ConnMapHandler) OnOpen(ctx *ConnContext) {
-	defer ctx.next()
-	key, value := ctx.RawConn().RemoteAddr().String(), ctx.RawConn()
-	ctx.Engin().connMap.Store(key, value)
-	ctx.WithValue(key, value)
+// OnOpen 独占远端地址，旧连接未完成解绑时拒绝复用。
+func (*ConnMapHandler) OnOpen(ctx *ConnContext) {
+	c := ctx.RawConn()
+	addr := c.RemoteAddr().String()
+	if _, loaded := ctx.Engin().connMap.LoadOrStore(addr, c); loaded {
+		_ = c.Close()
+		return
+	}
+	ctx.WithValue(addr, c)
+	ctx.Next()
 }
 
+// ownsAddress 判断当前事件是否来自地址对应的连接实例。
+func (*ConnMapHandler) ownsAddress(ctx *ConnContext) bool {
+	c := ctx.RawConn()
+	owner, ok := ctx.Engin().connMap.Load(c.RemoteAddr().String())
+	return ok && owner == c
+}
+
+// OnTraffic 阻止已被拒绝的连接在异步关闭前注册设备。
+func (h *ConnMapHandler) OnTraffic(ctx *ConnContext) {
+	if h.ownsAddress(ctx) {
+		ctx.Next()
+	}
+}
+
+// OnClose 等待下游解除设备绑定后才允许其他连接占用该地址。
 func (h *ConnMapHandler) OnClose(ctx *ConnContext) {
-	defer ctx.next()
-	key := ctx.RawConn().RemoteAddr().String()
-	ctx.Engin().connMap.Delete(key)
+	if !h.ownsAddress(ctx) {
+		return
+	}
+	c := ctx.RawConn()
+	defer ctx.Engin().connMap.CompareAndDelete(c.RemoteAddr().String(), c)
+	ctx.Next()
 }
 
 const (
@@ -205,10 +228,10 @@ func (h *TimeoutHandler) OnBoot(ctx *ConnContext) {
 	defer ctx.Next()
 	h.once.Do(func() {
 		h.eventEngine = ctx.eventEngine
-		timingWheel, err := collection.NewTimingWheel(time.Second, TimingWheelNumSlots, func(key, _ any) {
+		timingWheel, err := collection.NewTimingWheel(time.Second, TimingWheelNumSlots, func(key, owner any) {
 			logx.Info("[TimeoutHandler] timingWheel trigger:", key)
 			conn, ok := h.eventEngine.connMap.Load(key)
-			if !ok {
+			if !ok || conn != owner {
 				return
 			}
 			if c, ok := conn.(gnet.Conn); ok {
@@ -241,7 +264,7 @@ func (h *TimeoutHandler) OnOpen(ctx *ConnContext) {
 func (h *TimeoutHandler) OnTraffic(ctx *ConnContext) {
 	defer ctx.next()
 	key := ctx.RawConn().RemoteAddr().String()
-	err := h.timingWheel.SetTimer(key, Zero, ReadDeadline)
+	err := h.timingWheel.SetTimer(key, ctx.RawConn(), h.readDeadline)
 	logx.Info("[TimeoutHandler] OnTraffic timingWheel.SetTimer:", key)
 	if err != nil {
 		logx.WithContext(context.Background()).WithFields(logx.Field("key", key)).

@@ -14,7 +14,8 @@ type Config struct {
 		AccessSecret string
 		AccessExpire int64
 	}
-	SysRPC zrpc.RpcClientConf
-	Cache  cache.CacheConf
-	DB     conf.DBConf
+	SysRPC      zrpc.RpcClientConf
+	ListenerRPC zrpc.RpcClientConf // TCP 设备下发服务地址
+	Cache       cache.CacheConf
+	DB          conf.DBConf
 }
