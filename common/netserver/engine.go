@@ -2,6 +2,7 @@ package netserver
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/panjf2000/gnet/v2"
@@ -15,7 +16,8 @@ type EventEngine struct {
 	eng             gnet.Engine
 	customerHandler *RootCustomerHandler
 	tick            time.Duration
-	connMap         sync.Map
+	nextID          atomic.Uint64 // 实例内自增连接编号，零值保留
+	connMap         sync.Map      // uint64 -> gnet.Conn
 }
 
 func NewEventEngine() *EventEngine {

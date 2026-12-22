@@ -46,3 +46,15 @@ func (c *ConnContext) WithValue(key, val any) {
 	}
 	c.Context = context.WithValue(c.Context, key, val)
 }
+
+// ConnState 存在 gnet 连接上，跨事件共享，仅供事件循环读写。
+type ConnState struct {
+	id   uint64 // 建连后不再改变
+	Data any    // 业务处理器维护的连接状态
+}
+
+// State 返回由连接池在 OnOpen 初始化的连接状态，仅限连接事件内使用。
+func (c *ConnContext) State() *ConnState { return c.rawConn.Context().(*ConnState) }
+
+// ID 返回当前服务实例内唯一的非零连接编号。
+func (s *ConnState) ID() uint64 { return s.id }

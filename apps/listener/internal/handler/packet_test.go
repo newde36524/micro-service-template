@@ -72,23 +72,77 @@ type failedAck struct{ stream }
 
 func (*failedAck) Write([]byte) (int, error) { return 0, net.ErrClosed }
 
-// TestBinding 检查注册应答失败和重复注册不会覆盖已有绑定。
+// TestBinding 验证应答失败释放占位，重复注册和旧关闭事件不覆盖当前编号。
 func TestBinding(t *testing.T) {
 	h := NewPacketHandler()
-	frame := []byte("\x01\x00\x01A")
-	if h.accept(&failedAck{}, 1, frame) == nil {
-		t.Fatal("missing write error")
+	e := netserver.NewEventEngine()
+	e.Regist(h)
+	e.OnBoot(gnet.Engine{})
+	defer e.OnShutdown(gnet.Engine{})
+	register := func(c gnet.Conn) {
+		e.OnOpen(c)
+		if c.Context() == nil {
+			t.Fatal("missing state")
+		}
+		e.OnTraffic(c)
+	}
+	const frame = "\x01\x00\x01A"
+	failed := new(failedAck)
+	failed.input.WriteString(frame)
+	register(failed)
+	if !failed.closed || h.ConnectionID("A") != 0 {
+		t.Fatal("failed registration published")
 	}
 	a, b := new(stream), new(stream)
-	if h.accept(a, 1, frame) != nil || h.accept(b, 1, frame) == nil || b.output.Len() != 0 {
+	a.input.WriteString(frame)
+	b.input.WriteString(frame)
+	register(a)
+	id := h.ConnectionID("A")
+	if id == 0 || id != a.Context().(*netserver.ConnState).ID() {
 		t.Fatal("registration")
 	}
-	if err := h.WithAddress("A", func(addr string) error {
-		if addr != a.RemoteAddr().String() {
-			t.Fatal(addr)
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
+	register(b)
+	e.OnClose(failed, nil)
+	e.OnClose(b, nil)
+	if !b.closed || b.output.Len() != 0 || h.ConnectionID("A") != id {
+		t.Fatal("duplicate ID")
+	}
+	e.OnClose(a, nil)
+	if h.ConnectionID("A") != 0 {
+		t.Fatal("binding leaked")
+	}
+}
+
+// checkingAck 在实际写应答的位置检查锁和占位状态。
+type checkingAck struct {
+	stream
+	handler  *PacketHandler // 当前设备表
+	reserved bool           // 已占位且写应答期间可获取写锁
+}
+
+func (c *checkingAck) Write(frame []byte) (int, error) {
+	h := c.handler
+	if h.mu.TryLock() {
+		id, ok := h.connections["A"]
+		c.reserved = ok && id == 0
+		h.mu.Unlock()
+	}
+	return c.stream.Write(frame)
+}
+
+// TestRegistrationLock 验证应答写入期间已预留 ID，写入成功后才上线。
+func TestRegistrationLock(t *testing.T) {
+	h := NewPacketHandler()
+	e := netserver.NewEventEngine()
+	e.Regist(h)
+	e.OnBoot(gnet.Engine{})
+	defer e.OnShutdown(gnet.Engine{})
+	c := &checkingAck{handler: h}
+	e.OnOpen(c)
+	defer e.OnClose(c, nil)
+	c.input.WriteString("\x01\x00\x01A")
+	e.OnTraffic(c)
+	if !c.reserved || h.ConnectionID("A") == 0 {
+		t.Fatal("registration ordering")
 	}
 }

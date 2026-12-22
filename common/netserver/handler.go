@@ -167,48 +167,26 @@ func newConnMapHandler() *ConnMapHandler {
 	return &ConnMapHandler{}
 }
 
-// OnOpen 独占远端地址，旧连接未完成解绑时拒绝复用。
+// OnOpen 为新连接分配实例内唯一编号，后续事件通过 State 读取。
 func (*ConnMapHandler) OnOpen(ctx *ConnContext) {
-	c := ctx.RawConn()
-	addr := c.RemoteAddr().String()
-	if _, loaded := ctx.Engin().connMap.LoadOrStore(addr, c); loaded {
-		_ = c.Close()
-		return
-	}
-	ctx.WithValue(addr, c)
-	ctx.Next()
+	defer ctx.Next()
+	e := ctx.Engin()
+	id := e.nextID.Add(1)
+	ctx.RawConn().SetContext(&ConnState{id: id})
+	e.connMap.Store(id, ctx.RawConn())
 }
 
-// ownsAddress 判断当前事件是否来自地址对应的连接实例。
-func (*ConnMapHandler) ownsAddress(ctx *ConnContext) bool {
-	c := ctx.RawConn()
-	owner, ok := ctx.Engin().connMap.Load(c.RemoteAddr().String())
-	return ok && owner == c
-}
-
-// OnTraffic 阻止已被拒绝的连接在异步关闭前注册设备。
-func (h *ConnMapHandler) OnTraffic(ctx *ConnContext) {
-	if h.ownsAddress(ctx) {
+// OnClose 先使旧编号失效，再清理定时器和业务绑定。
+func (*ConnMapHandler) OnClose(ctx *ConnContext) {
+	if ctx.Engin().connMap.CompareAndDelete(ctx.State().ID(), ctx.RawConn()) {
 		ctx.Next()
 	}
-}
-
-// OnClose 等待下游解除设备绑定后才允许其他连接占用该地址。
-func (h *ConnMapHandler) OnClose(ctx *ConnContext) {
-	if !h.ownsAddress(ctx) {
-		return
-	}
-	c := ctx.RawConn()
-	defer ctx.Engin().connMap.CompareAndDelete(c.RemoteAddr().String(), c)
-	ctx.Next()
 }
 
 const (
 	TimingWheelNumSlots = 300
 	ReadDeadline        = time.Minute //一分钟没上报数据就主动断开连接
 )
-
-var Zero = struct{}{}
 
 // TimeoutHandler 客户端超时检测(通用能力)
 type TimeoutHandler struct {
@@ -228,21 +206,7 @@ func (h *TimeoutHandler) OnBoot(ctx *ConnContext) {
 	defer ctx.Next()
 	h.once.Do(func() {
 		h.eventEngine = ctx.eventEngine
-		timingWheel, err := collection.NewTimingWheel(time.Second, TimingWheelNumSlots, func(key, owner any) {
-			logx.Info("[TimeoutHandler] timingWheel trigger:", key)
-			conn, ok := h.eventEngine.connMap.Load(key)
-			if !ok || conn != owner {
-				return
-			}
-			if c, ok := conn.(gnet.Conn); ok {
-				logx.Info("[TimeoutHandler] timingWheel trigger:", key)
-				err := c.Close()
-				if err != nil {
-					logx.WithContext(context.Background()).WithFields(logx.Field("key", key)).
-						Errorf("[TimeoutHandler] timingWheel trigger, close conn err:", err)
-				}
-			}
-		})
+		timingWheel, err := collection.NewTimingWheel(time.Second, TimingWheelNumSlots, h.expire)
 		if err != nil {
 			panic(err)
 		}
@@ -250,35 +214,50 @@ func (h *TimeoutHandler) OnBoot(ctx *ConnContext) {
 	})
 }
 
+// expire 按时间轮中的连接编号查找并关闭空闲连接，已离线的编号直接忽略。
+func (h *TimeoutHandler) expire(key, _ any) {
+	conn, ok := h.eventEngine.connMap.Load(key)
+	if !ok {
+		return
+	}
+	if c, ok := conn.(gnet.Conn); ok {
+		if err := c.Close(); err != nil {
+			logx.Errorf("关闭空闲连接 %v 失败: %v", key, err)
+		}
+	}
+}
+
+// OnOpen 为新连接启动空闲计时。
 func (h *TimeoutHandler) OnOpen(ctx *ConnContext) {
-	defer ctx.next()
-	key, value := ctx.RawConn().RemoteAddr().String(), ctx.RawConn()
-	err := h.timingWheel.SetTimer(key, value, h.readDeadline)
-	logx.Info("[TimeoutHandler] OnOpen timingWheel.SetTimer:", key)
-	if err != nil {
-		logx.WithContext(context.Background()).WithFields(logx.Field("key", key)).
-			Errorf("[TimeoutHandler] OnOpen timingWheel SetTimer err:", err)
+	h.reset(ctx)
+	ctx.Next()
+}
+
+// reset 按连接编号独立计时，调度失败时记录错误。
+func (h *TimeoutHandler) reset(ctx *ConnContext) {
+	id := ctx.State().ID()
+	if err := h.timingWheel.SetTimer(id, nil, h.readDeadline); err != nil {
+		logx.Errorf("设置连接 %d 超时失败: %v", id, err)
 	}
 }
 
+// OnTraffic 收到上行数据即重置空闲计时，再交给后续处理器。
 func (h *TimeoutHandler) OnTraffic(ctx *ConnContext) {
-	defer ctx.next()
-	key := ctx.RawConn().RemoteAddr().String()
-	err := h.timingWheel.SetTimer(key, ctx.RawConn(), h.readDeadline)
-	logx.Info("[TimeoutHandler] OnTraffic timingWheel.SetTimer:", key)
-	if err != nil {
-		logx.WithContext(context.Background()).WithFields(logx.Field("key", key)).
-			Errorf("[TimeoutHandler] OnTraffic timingWheel SetTimer err:", err)
-	}
+	h.reset(ctx)
+	ctx.Next()
 }
 
+// OnClose 清理当前编号的超时任务。
 func (h *TimeoutHandler) OnClose(ctx *ConnContext) {
-	defer ctx.next()
-	key := ctx.RawConn().RemoteAddr().String()
-	err := h.timingWheel.RemoveTimer(key)
-	logx.Info("[TimeoutHandler] OnClose timingWheel.RemoveTimer:", key)
-	if err != nil {
-		logx.WithContext(context.Background()).WithFields(logx.Field("key", key)).
-			Errorf("[TimeoutHandler] OnClose timingWheel RemoveTimer err:", err)
+	id := ctx.State().ID()
+	if err := h.timingWheel.RemoveTimer(id); err != nil {
+		logx.Errorf("移除连接 %d 超时失败: %v", id, err)
 	}
+	ctx.Next()
+}
+
+// OnShutdown 在服务停止时回收时间轮。
+func (h *TimeoutHandler) OnShutdown(ctx *ConnContext) {
+	h.timingWheel.Stop()
+	ctx.Next()
 }

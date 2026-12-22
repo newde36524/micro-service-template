@@ -40,10 +40,11 @@ func (l *SendDataLogic) SendData(in *pb.SendDataRequest) (*pb.SendDataResponse, 
 	if err := l.ctx.Err(); err != nil {
 		return nil, status.FromContextError(err).Err()
 	}
-	frame := protocol.Encode(protocol.Data, data)
-	err := l.svcCtx.Packets.WithAddress(id, func(addr string) error {
-		return l.svcCtx.NetServer.Send(addr, frame)
-	})
+	connID := l.svcCtx.Packets.ConnectionID(id)
+	if connID == 0 {
+		return nil, status.Error(codes.NotFound, "设备离线")
+	}
+	err := l.svcCtx.NetServer.Send(connID, protocol.Encode(protocol.Data, data))
 	if errors.Is(err, netserver.ErrConnNotFound) {
 		return nil, status.Error(codes.NotFound, "设备离线")
 	}

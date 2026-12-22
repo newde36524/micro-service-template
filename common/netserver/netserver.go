@@ -18,8 +18,8 @@ type NetServer interface {
 	Start() error //开始监听
 	Stop() error  //关闭监听
 	Regist(handler any)
-	Send(remoteAddr string, data []byte) error
-	Close(remoteAddr string) error
+	Send(connectionID uint64, data []byte) error
+	Close(connectionID uint64) error
 }
 
 type netServerImpl struct {
@@ -57,9 +57,9 @@ func (n *netServerImpl) Regist(handler any) {
 	n.eventEngine.Regist(handler)
 }
 
-// Send 按远端地址提交完整帧，返回离线或异步写入错误。
-func (n *netServerImpl) Send(remoteAddr string, buf []byte) error {
-	conn, ok := n.eventEngine.connMap.Load(remoteAddr)
+// Send 按连接编号提交完整帧，返回离线或异步写入错误。
+func (n *netServerImpl) Send(connectionID uint64, buf []byte) error {
+	conn, ok := n.eventEngine.connMap.Load(connectionID)
 	if !ok {
 		return ErrConnNotFound
 	}
@@ -70,15 +70,16 @@ func (n *netServerImpl) Send(remoteAddr string, buf []byte) error {
 	return c.AsyncWrite(buf, nil)
 }
 
-func (n *netServerImpl) Close(remoteAddr string) error {
-	conn, ok := n.eventEngine.connMap.Load(remoteAddr)
+// Close 关闭指定编号的连接，返回离线或关闭错误。
+func (n *netServerImpl) Close(connectionID uint64) error {
+	conn, ok := n.eventEngine.connMap.Load(connectionID)
 	if !ok {
 		return ErrConnNotFound
 	}
 	if c, ok := conn.(gnet.Conn); ok {
 		return c.Close()
 	}
-	return nil
+	return ErrConnNotFound
 }
 
 // Address 监听地址

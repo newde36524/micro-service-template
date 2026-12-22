@@ -34,16 +34,17 @@ func (c *fakeConn) Next(n int) ([]byte, error) {
 }
 func (*fakeConn) Write(b []byte) (int, error) { return len(b), nil }
 
-// fakeServer 记录 RPC 向连接池提交的地址和完整帧。
+// fakeServer 记录 RPC 向连接池提交的编号和完整帧。
 type fakeServer struct {
 	netserver.NetServer
-	addr, frame string
-	err         error
-	calls       int
+	id    uint64
+	frame string
+	err   error
+	calls int
 }
 
-func (s *fakeServer) Send(addr string, b []byte) error {
-	s.addr, s.frame = addr, string(b)
+func (s *fakeServer) Send(id uint64, b []byte) error {
+	s.id, s.frame = id, string(b)
 	s.calls++
 	return s.err
 }
@@ -74,7 +75,7 @@ func TestDelivery(t *testing.T) {
 	e.OnOpen(a)
 	e.OnTraffic(a)
 	check(req, codes.OK)
-	if srv.addr != "127.0.0.1:1234" || srv.frame != "\x03\x00\x02ON" || srv.calls != 1 {
+	if srv.id == 0 || srv.id != h.ConnectionID("A") || srv.frame != "\x03\x00\x02ON" || srv.calls != 1 {
 		t.Fatal("routing")
 	}
 	srv.err = io.ErrClosedPipe
@@ -82,6 +83,7 @@ func TestDelivery(t *testing.T) {
 	srv.err = netserver.ErrConnNotFound
 	check(req, codes.NotFound)
 	srv.err = nil
+	old := srv.id
 	e.OnClose(a, nil)
 	b := &fakeConn{input: []byte("\x01\x00\x01B")}
 	e.OnOpen(b)
@@ -92,5 +94,8 @@ func TestDelivery(t *testing.T) {
 		t.Fatal("sent A command to B")
 	}
 	check(&pb.SendDataRequest{DeviceId: "B", Data: "ON"}, codes.OK)
+	if srv.id == old || srv.id != h.ConnectionID("B") {
+		t.Fatal("reused ID")
+	}
 	e.OnClose(b, nil)
 }
