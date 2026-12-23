@@ -10,66 +10,113 @@ import (
 )
 
 const (
-	Register  byte = 1 // 注册与注册应答
-	Heartbeat byte = 2 // 心跳与心跳应答
-	Data      byte = 3 // 服务端下发
-	Header         = 3 // 帧头字节数
+	Register  uint16 = 0x0001 // 注册与注册应答
+	Heartbeat uint16 = 0x0002 // 心跳与心跳应答
+	Data      uint16 = 0x0003 // 服务端下发
+
+	Uplink   byte = 0 // 设备发往服务端
+	Downlink byte = 1 // 服务端发往设备
 )
 
-// ErrFrame 表示方向、长度或正文非法。
+const (
+	BodySize = 2 // 数据区长度
+	CodeSize = 2 // 功能码
+	FlagSize = 1 // 功能码下 细节标志数据
+	DstSize  = 1 // 数据方向 or 加密--
+
+	HeadLen = BodySize + CodeSize + FlagSize + DstSize
+)
+
+type Header struct {
+	BodyLen uint16 // 正文字节数，不含帧头
+	Code    uint16 // 功能码
+	Flag    byte   // 保留标志，当前必须为零
+	Dst     byte   // 传输方向
+}
+
+// Packet 表示设备协议帧，两个多字节字段均使用大端序。
+type Packet struct {
+	Header        //头信息
+	Data   []byte // 正文
+}
+
+// ErrFrame 表示帧头或正文不符合设备协议。
 var ErrFrame = errors.New("非法设备帧")
 
-// Size 从完整帧头得到总字节数，非法类型或长度返回错误。
-func Size(h []byte) (int, error) {
-	if len(h) < Header {
-		return 0, io.ErrUnexpectedEOF
+// ParseHeader 在读取正文前校验帧头和预期方向，返回的包尚未填充正文。
+func ParseHeader(h []byte, dst byte) (Header, error) {
+	if len(h) < HeadLen {
+		return Header{}, io.ErrUnexpectedEOF
 	}
-	n := int(binary.BigEndian.Uint16(h[1:]))
-	switch h[0] {
+	p := Header{BodyLen: binary.BigEndian.Uint16(h[:2]), Code: binary.BigEndian.Uint16(h[2:4]), Flag: h[4], Dst: h[5]}
+	if p.Flag != 0 || p.Dst != dst || p.Dst > Downlink {
+		return Header{}, ErrFrame
+	}
+	switch p.Code {
 	case Register:
-		if n == 0 || n > device.MaxID {
-			return 0, ErrFrame
+		if p.BodyLen == 0 || p.BodyLen > device.MaxID {
+			return Header{}, ErrFrame
 		}
 	case Heartbeat:
-		if n != 0 {
-			return 0, ErrFrame
+		if p.BodyLen != 0 {
+			return Header{}, ErrFrame
 		}
 	case Data:
-		if n == 0 || n > device.MaxData {
-			return 0, ErrFrame
+		if p.Dst != Downlink || p.BodyLen == 0 || p.BodyLen > device.MaxData {
+			return Header{}, ErrFrame
 		}
 	default:
-		return 0, ErrFrame
+		return Header{}, ErrFrame
 	}
-	return Header + n, nil
+	return p, nil
 }
 
-// Encode 将已校验的类型和正文编码成独立的大端帧。
-func Encode(kind byte, body string) []byte {
-	b := make([]byte, Header+len(body))
-	b[0] = kind
-	binary.BigEndian.PutUint16(b[1:], uint16(len(body)))
-	copy(b[Header:], body)
-	return b
-}
-
-// Read 从流中读取一个完整帧，返回类型和正文，截断或格式异常返回错误。
-func Read(r io.Reader) (byte, string, error) {
-	var h [Header]byte
-	if _, err := io.ReadFull(r, h[:]); err != nil {
-		return 0, "", err
-	}
-	n, err := Size(h[:])
+// Parse 解析恰好一帧，正文与传入的完整帧共享存储。
+func Parse(frame []byte, dst byte) (Packet, error) {
+	header, err := ParseHeader(frame, dst)
 	if err != nil {
-		return 0, "", err
+		return Packet{}, err
 	}
-	b := make([]byte, n-Header)
-	if _, err = io.ReadFull(r, b); err != nil {
-		return 0, "", err
+	if len(frame) != HeadLen+int(header.BodyLen) {
+		return Packet{}, ErrFrame
 	}
-	body := string(b)
-	if h[0] == Register && !device.ValidID(body) || h[0] == Data && !device.ValidData(body) {
-		return 0, "", ErrFrame
+	return Packet{
+		Header: header,
+		Data:   frame[HeadLen:],
+	}, nil
+}
+
+// Size 返回包含固定帧头的总字节数。
+func (p Packet) Size() int { return HeadLen + int(p.BodyLen) }
+
+// Encode 按实际正文字节数填写长度，返回独立的完整帧。
+func Encode(p Packet) []byte {
+	b := make([]byte, 0, HeadLen+len(p.Data))
+	b = binary.BigEndian.AppendUint16(b, uint16(len(p.Data)))
+	b = binary.BigEndian.AppendUint16(b, p.Code)
+	b = append(b, p.Flag, p.Dst)
+	return append(b, p.Data...)
+}
+
+// Read 从流中读取指定方向的完整帧，截断或格式异常时返回错误。
+func Read(r io.Reader, dst byte) (Packet, error) {
+	var h [HeadLen]byte
+	if _, err := io.ReadFull(r, h[:]); err != nil {
+		return Packet{}, err
 	}
-	return h[0], body, nil
+	header, err := ParseHeader(h[:], dst)
+	if err != nil {
+		return Packet{}, err
+	}
+	p := Packet{
+		Header: header,
+		Data:   make([]byte, header.BodyLen),
+	}
+	if _, err = io.ReadFull(r, p.Data); err != nil {
+		return Packet{}, err
+	}
+	if p.Code == Register && !device.ValidID(string(p.Data)) || p.Code == Data && !device.ValidData(string(p.Data)) {
+		return Packet{}, ErrFrame
+	}
+	return p, nil
 }

@@ -21,6 +21,10 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.5.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -63,6 +67,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/tempo.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/listener.yaml:ro
+      - ./grafana/dashboards:/etc/grafana/listener-dashboards:ro
       - grafana-data:/var/lib/grafana
 
 volumes:

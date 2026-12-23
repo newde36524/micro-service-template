@@ -5,3 +5,10 @@ NetServer:
   Network: tcp
   ListenOn:  0.0.0.0:12001  
   Multicore: true
+
+DevServer:
+  Enabled: true
+  Host: 0.0.0.0
+  Port: 6063
+  EnableMetrics: true
+  EnablePprof: false

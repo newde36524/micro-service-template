@@ -21,7 +21,7 @@ type stream struct {
 func (c *stream) RemoteAddr() net.Addr        { return &net.TCPAddr{} }
 func (c *stream) InboundBuffered() int        { return c.input.Len() }
 func (c *stream) Peek(n int) ([]byte, error)  { return c.input.Bytes()[:n], nil }
-func (c *stream) Next(n int) ([]byte, error)  { return c.input.Next(n), nil }
+func (c *stream) Discard(n int) (int, error)  { return len(c.input.Next(n)), nil }
 func (c *stream) Context() any                { return c.state }
 func (c *stream) SetContext(v any)            { c.state = v }
 func (c *stream) Close() error                { c.closed = true; return nil }
@@ -33,33 +33,33 @@ func TestPacketHandler(t *testing.T) {
 	e.Regist(NewPacketHandler())
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})
-	const register = "\x01\x00\x02A1"
-	const beat = "\x02\x00\x00"
+	const register = "\x00\x02\x00\x01\x00\x00A1"
+	const beat = "\x00\x00\x00\x02\x00\x00"
 	for i := 1; i < len(register); i++ {
 		c := new(stream)
 		e.OnOpen(c)
 		c.input.WriteString(register[:i])
-		e.OnTraffic(c)
+		traffic(e, c)
 		if c.closed || c.output.Len() != 0 || c.input.Len() != i {
 			t.Fatal("partial frame")
 		}
 		c.input.WriteString(register[i:] + beat)
-		e.OnTraffic(c)
-		if c.output.String() != register+beat {
+		traffic(e, c)
+		if c.output.String() != "\x00\x02\x00\x01\x00\x01A1\x00\x00\x00\x02\x00\x01" {
 			t.Fatal("ack")
 		}
 		c.input.WriteString(register)
-		e.OnTraffic(c)
+		traffic(e, c)
 		if !c.closed {
 			t.Fatal("repeat registration")
 		}
 		e.OnClose(c, nil)
 	}
-	for _, bad := range []string{beat, "\x01\x00\x01!", "\x01\x00\x41", "\x03\x00\x01", "\xff\x00\x00"} {
+	for _, bad := range []string{beat, "\x00\x01\x00\x01\x00\x01", "\x00\x01\x00\x01\x01\x00", "\x00\x01\x00\x01\x00\x00!", "\x00\x41\x00\x01\x00\x00", "\x00\x01\x00\x03\x00\x00", "\x00\x00\xff\x02\x00\x00"} {
 		c := new(stream)
 		e.OnOpen(c)
 		c.input.WriteString(bad)
-		e.OnTraffic(c)
+		traffic(e, c)
 		if !c.closed {
 			t.Fatalf("accepted %x", bad)
 		}
@@ -84,9 +84,9 @@ func TestBinding(t *testing.T) {
 		if c.Context() == nil {
 			t.Fatal("missing state")
 		}
-		e.OnTraffic(c)
+		traffic(e, c)
 	}
-	const frame = "\x01\x00\x01A"
+	const frame = "\x00\x01\x00\x01\x00\x00A"
 	failed := new(failedAck)
 	failed.input.WriteString(frame)
 	register(failed)
@@ -140,9 +140,120 @@ func TestRegistrationLock(t *testing.T) {
 	c := &checkingAck{handler: h}
 	e.OnOpen(c)
 	defer e.OnClose(c, nil)
-	c.input.WriteString("\x01\x00\x01A")
-	e.OnTraffic(c)
+	c.input.WriteString("\x00\x01\x00\x01\x00\x00A")
+	traffic(e, c)
 	if !c.reserved || h.ConnectionID("A") == 0 {
 		t.Fatal("registration ordering")
+	}
+}
+
+// failedPeek 模拟预读帧头失败。
+type failedPeek struct{ stream }
+
+func (*failedPeek) Peek(int) ([]byte, error) { return nil, net.ErrClosed }
+
+// shortAck 模拟应答只写出部分字节。
+type shortAck struct{ stream }
+
+func (*shortAck) Write(b []byte) (int, error) { return len(b) - 1, nil }
+
+// TestTrafficErrors 验证预读失败、短写及中途遇到非法帧时的处理顺序。
+func TestTrafficErrors(t *testing.T) {
+	e := netserver.NewEventEngine()
+	h := NewPacketHandler()
+	e.Regist(h)
+	e.OnBoot(gnet.Engine{})
+	defer e.OnShutdown(gnet.Engine{})
+	const register = "\x00\x01\x00\x01\x00\x00A"
+	const beat = "\x00\x00\x00\x02\x00\x00"
+	broken := new(failedPeek)
+	e.OnOpen(broken)
+	broken.input.WriteString(register)
+	traffic(e, broken)
+	if !broken.closed || broken.input.String() != register {
+		t.Fatal("peek error ignored")
+	}
+	e.OnClose(broken, nil)
+	short := new(shortAck)
+	e.OnOpen(short)
+	short.input.WriteString(register + beat)
+	traffic(e, short)
+	if !short.closed || short.input.String() != beat || h.ConnectionID("A") != 0 {
+		t.Fatal("short write published registration or consumed heartbeat")
+	}
+	e.OnClose(short, nil)
+	c := new(stream)
+	e.OnOpen(c)
+	defer e.OnClose(c, nil)
+	c.input.WriteString(register + beat + "\x00\x00\xff\x02\x00\x00" + beat)
+	traffic(e, c)
+	if !c.closed || c.output.String() != "\x00\x01\x00\x01\x00\x01A\x00\x00\x00\x02\x00\x01" {
+		t.Fatalf("closed=%v, responses=%x", c.closed, c.output.Bytes())
+	}
+}
+
+// traffic 模拟事件循环应用关闭动作。
+func traffic(e *netserver.EventEngine, c gnet.Conn) {
+	if e.OnTraffic(c) == gnet.Close {
+		_ = c.Close()
+	}
+}
+
+// panicAck 模拟注册应答时的异常退出。
+type panicAck struct{ stream }
+
+func (*panicAck) Write([]byte) (int, error) { panic("ack") }
+
+// TestRegistrationRecovery 验证异常回滚、最大半包、批量心跳和迟到关闭。
+func TestRegistrationRecovery(t *testing.T) {
+	h := NewPacketHandler()
+	e := netserver.NewEventEngine()
+	e.Regist(h)
+	e.OnBoot(gnet.Engine{})
+	defer e.OnShutdown(gnet.Engine{})
+	frame := append([]byte{0, 64, 0, 1, 0, 0}, bytes.Repeat([]byte("a"), 64)...)
+	id := string(frame[6:])
+	broken := new(panicAck)
+	e.OnOpen(broken)
+	broken.input.Write(frame)
+	traffic(e, broken)
+	if !broken.closed || len(h.connections) != 0 {
+		t.Fatal("panic left reservation")
+	}
+	c := new(stream)
+	e.OnOpen(c)
+	defer e.OnClose(c, nil)
+	c.input.Write(frame[:69])
+	traffic(e, c)
+	if c.closed || c.input.Len() != 69 {
+		t.Fatal("lost partial register")
+	}
+	c.input.Write(frame[69:])
+	c.input.Write(bytes.Repeat([]byte{0, 0, 0, 2, 0, 0}, 100))
+	traffic(e, c)
+	e.OnClose(broken, nil)
+	if c.closed || c.output.Len() != 670 || h.ConnectionID(id) == 0 {
+		t.Fatal("reconnect failed")
+	}
+}
+
+// TestTwoRegistrations 验证同批第二次注册不会覆盖首个绑定或消费后续数据。
+func TestTwoRegistrations(t *testing.T) {
+	e := netserver.NewEventEngine()
+	h := NewPacketHandler()
+	e.Regist(h)
+	e.OnBoot(gnet.Engine{})
+	defer e.OnShutdown(gnet.Engine{})
+	c := new(stream)
+	e.OnOpen(c)
+	const reg = "\x00\x01\x00\x01\x00\x00"
+	c.input.WriteString(reg + "A" + reg + "B")
+	traffic(e, c)
+	if !c.closed || c.output.Len() != 7 || c.input.Len() != 7 || h.ConnectionID("A") == 0 || h.ConnectionID("B") != 0 {
+		t.Fatal("second registration was accepted")
+	}
+	e.OnClose(c, nil)
+	if len(h.connections) != 0 {
+		t.Fatal("stale binding")
 	}
 }

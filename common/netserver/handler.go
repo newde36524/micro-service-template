@@ -1,9 +1,9 @@
 package netserver
 
 import (
-	"context"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/panjf2000/gnet/v2"
@@ -15,18 +15,18 @@ const DefaultTick = 2 * time.Second
 
 type (
 	CustomerHandler interface {
-		OnBoot(*ConnContext)
-		OnShutdown(*ConnContext)
+		OnBoot(*BaseContext)
+		OnShutdown(*BaseContext)
 		OnOpen(*ConnContext)
 		OnClose(*ConnContext)
 		OnTraffic(*ConnContext)
-		OnTick(*ConnContext)
+		OnTick(*BaseContext)
 	}
 	OnBoot interface {
-		OnBoot(*ConnContext)
+		OnBoot(*BaseContext)
 	}
 	OnShutdown interface {
-		OnShutdown(*ConnContext)
+		OnShutdown(*BaseContext)
 	}
 	OnOpen interface {
 		OnOpen(*ConnContext)
@@ -38,36 +38,36 @@ type (
 		OnTraffic(*ConnContext)
 	}
 	OnTick interface {
-		OnTick(*ConnContext)
+		OnTick(*BaseContext)
 	}
 )
 
-var _ CustomerHandler = (*RootCustomerHandler)(nil)
+var _ CustomerHandler = (*rootCustomerHandler)(nil)
 
-// RootCustomerHandler gnet根事件处理器
-type RootCustomerHandler struct {
-	OnBootPipeline     Pipe[OnBoot]
-	OnShutdownPipeline Pipe[OnShutdown]
-	OnOpenPipeline     Pipe[OnOpen]
-	OnClosePipeline    Pipe[OnClose]
-	OnTrafficPipeline  Pipe[OnTraffic]
-	OnTickPipeline     Pipe[OnTick]
+// rootCustomerHandler gnet根事件处理器
+type rootCustomerHandler struct {
+	OnBootPipeline     Pipe[OnBoot, BaseContext]
+	OnShutdownPipeline Pipe[OnShutdown, BaseContext]
+	OnOpenPipeline     Pipe[OnOpen, ConnContext]
+	OnClosePipeline    Pipe[OnClose, ConnContext]
+	OnTrafficPipeline  Pipe[OnTraffic, ConnContext]
+	OnTickPipeline     Pipe[OnTick, BaseContext]
 }
 
-func NewRootCustomerHandler(handlers ...any) *RootCustomerHandler {
-	root := &RootCustomerHandler{
-		OnBootPipeline:     new(pipeLine[OnBoot]),
-		OnShutdownPipeline: new(pipeLine[OnShutdown]),
-		OnOpenPipeline:     new(pipeLine[OnOpen]),
-		OnClosePipeline:    new(pipeLine[OnClose]),
-		OnTrafficPipeline:  new(pipeLine[OnTraffic]),
-		OnTickPipeline:     new(pipeLine[OnTick]),
+func newRootCustomerHandler(handlers ...any) *rootCustomerHandler {
+	root := &rootCustomerHandler{
+		OnBootPipeline:     new(pipeLine[OnBoot, BaseContext]),
+		OnShutdownPipeline: new(pipeLine[OnShutdown, BaseContext]),
+		OnOpenPipeline:     new(pipeLine[OnOpen, ConnContext]),
+		OnClosePipeline:    new(pipeLine[OnClose, ConnContext]),
+		OnTrafficPipeline:  new(pipeLine[OnTraffic, ConnContext]),
+		OnTickPipeline:     new(pipeLine[OnTick, BaseContext]),
 	}
 	root.Regist(handlers...)
 	return root
 }
 
-func (h *RootCustomerHandler) Regist(handlers ...any) {
+func (h *rootCustomerHandler) Regist(handlers ...any) {
 	for _, handler := range handlers {
 		if handler, ok := handler.(OnBoot); ok {
 			h.OnBootPipeline.regist(handler)
@@ -90,29 +90,52 @@ func (h *RootCustomerHandler) Regist(handlers ...any) {
 	}
 }
 
-func (h *RootCustomerHandler) OnBoot(ctx *ConnContext) {
-	h.OnBootPipeline.schedule(func(h OnBoot, ctx *ConnContext) { h.OnBoot(ctx) }, ctx)
+func (h *rootCustomerHandler) OnBoot(ctx *BaseContext) {
+	h.OnBootPipeline.schedule(func(h OnBoot, ctx *BaseContext, next func()) {
+		ctx.next = next
+		h.OnBoot(ctx)
+	}, ctx)
 }
 
-func (h *RootCustomerHandler) OnShutdown(ctx *ConnContext) {
-	h.OnShutdownPipeline.schedule(func(h OnShutdown, ctx *ConnContext) { h.OnShutdown(ctx) }, ctx)
+func (h *rootCustomerHandler) OnShutdown(ctx *BaseContext) {
+	h.OnShutdownPipeline.schedule(func(h OnShutdown, ctx *BaseContext, next func()) {
+		ctx.next = next
+		h.OnShutdown(ctx)
+	}, ctx)
 }
 
-func (h *RootCustomerHandler) OnOpen(ctx *ConnContext) {
-	h.OnOpenPipeline.schedule(func(h OnOpen, ctx *ConnContext) { h.OnOpen(ctx) }, ctx)
+func (h *rootCustomerHandler) OnOpen(ctx *ConnContext) {
+	h.OnOpenPipeline.schedule(func(h OnOpen, ctx *ConnContext, next func()) {
+		ctx.next = next
+		h.OnOpen(ctx)
+	}, ctx)
 }
 
-func (h *RootCustomerHandler) OnClose(ctx *ConnContext) {
-	h.OnClosePipeline.schedule(func(h OnClose, ctx *ConnContext) { h.OnClose(ctx) }, ctx)
+func (h *rootCustomerHandler) OnClose(ctx *ConnContext) {
+	h.OnClosePipeline.schedule(func(h OnClose, ctx *ConnContext, next func()) {
+		ctx.next = next
+		h.OnClose(ctx)
+	}, ctx)
 }
 
-func (h *RootCustomerHandler) OnTraffic(ctx *ConnContext) {
-	h.OnTrafficPipeline.schedule(func(h OnTraffic, ctx *ConnContext) { h.OnTraffic(ctx) }, ctx)
+func (h *rootCustomerHandler) OnTraffic(ctx *ConnContext) {
+	h.OnTrafficPipeline.schedule(func(h OnTraffic, ctx *ConnContext, next func()) {
+		if ctx.terminated {
+			return
+		}
+		ctx.next = next
+		h.OnTraffic(ctx)
+	}, ctx)
 }
 
-func (h *RootCustomerHandler) OnTick(ctx *ConnContext) {
-	h.OnTickPipeline.schedule(func(h OnTick, ctx *ConnContext) { h.OnTick(ctx) }, ctx)
+func (h *rootCustomerHandler) OnTick(ctx *BaseContext) {
+	h.OnTickPipeline.schedule(func(h OnTick, ctx *BaseContext, next func()) {
+		ctx.next = next
+		h.OnTick(ctx)
+	}, ctx)
 }
+
+var _ CustomerHandler = (*RecoverHandler)(nil)
 
 // RecoverHandler 异常兜底(通用能力)
 type RecoverHandler struct {
@@ -122,42 +145,51 @@ func newRecoverHandler() *RecoverHandler {
 	return &RecoverHandler{}
 }
 
-func (h *RecoverHandler) recover() {
+// recover 记录异常，流量处理失败时同时终止当前连接。
+func (h *RecoverHandler) recover(ctx *ConnContext) {
 	if err := recover(); err != nil {
-		logx.WithContext(context.Background()).Errorf(string(debug.Stack()))
-		logx.WithContext(context.Background()).Errorf("[RecoverHandler] recover err:", err)
+		if ctx != nil {
+			ctx.Terminate()
+		}
+		logx.Errorf("[RecoverHandler] stask %s", string(debug.Stack()))
+		logx.Errorf("[RecoverHandler] recover err: %v", err)
 	}
 }
 
-func (h *RecoverHandler) OnBoot(ctx *ConnContext) {
-	defer h.recover()
+func (h *RecoverHandler) OnBoot(ctx *BaseContext) {
+	defer h.recover(nil)
 	ctx.next()
 }
 
-func (h *RecoverHandler) OnShutdown(ctx *ConnContext) {
-	defer h.recover()
+func (h *RecoverHandler) OnShutdown(ctx *BaseContext) {
+	defer h.recover(nil)
 	ctx.next()
 }
 
 func (h *RecoverHandler) OnOpen(ctx *ConnContext) {
-	defer h.recover()
+	defer h.recover(ctx)
 	ctx.next()
 }
 
 func (h *RecoverHandler) OnClose(ctx *ConnContext) {
-	defer h.recover()
+	defer h.recover(ctx)
 	ctx.next()
 }
 
 func (h *RecoverHandler) OnTraffic(ctx *ConnContext) {
-	defer h.recover()
+	defer h.recover(ctx)
 	ctx.next()
 }
 
-func (h *RecoverHandler) OnTick(ctx *ConnContext) {
-	defer h.recover()
+func (h *RecoverHandler) OnTick(ctx *BaseContext) {
+	defer h.recover(nil)
 	ctx.next()
 }
+
+var (
+	_ OnOpen  = (*ConnMapHandler)(nil)
+	_ OnClose = (*ConnMapHandler)(nil)
+)
 
 // ConnMapHandler 维护连接池(通用能力)
 type ConnMapHandler struct {
@@ -172,20 +204,35 @@ func (*ConnMapHandler) OnOpen(ctx *ConnContext) {
 	defer ctx.Next()
 	e := ctx.Engin()
 	id := e.nextID.Add(1)
-	ctx.RawConn().SetContext(&ConnState{id: id})
-	e.connMap.Store(id, ctx.RawConn())
+	conn := ctx.RawConn()
+	state := &ConnState{id: id, version: new(atomic.Int64)}
+	if addr := conn.RemoteAddr(); addr != nil {
+		state.remoteAddr = addr.String()
+	}
+	conn.SetContext(state)
+	e.connMap.Store(id, conn)
 }
 
 // OnClose 先使旧编号失效，再清理定时器和业务绑定。
 func (*ConnMapHandler) OnClose(ctx *ConnContext) {
-	if ctx.Engin().connMap.CompareAndDelete(ctx.State().ID(), ctx.RawConn()) {
+	if _, removed := ctx.Engin().connMap.LoadAndDelete(ctx.State().ID()); removed {
 		ctx.Next()
 	}
 }
 
 const (
-	TimingWheelNumSlots = 300
-	ReadDeadline        = time.Minute //一分钟没上报数据就主动断开连接
+	idleExpired         int64 = -1 // 时间轮已取得关闭权
+	connectionClosed    int64 = -2 // 事件循环已收到关闭通知
+	TimingWheelNumSlots       = 300
+	ReadDeadline              = time.Minute // 上行空闲超时
+)
+
+var (
+	_ OnBoot     = (*TimeoutHandler)(nil)
+	_ OnOpen     = (*TimeoutHandler)(nil)
+	_ OnTraffic  = (*TimeoutHandler)(nil)
+	_ OnClose    = (*TimeoutHandler)(nil)
+	_ OnShutdown = (*TimeoutHandler)(nil)
 )
 
 // TimeoutHandler 客户端超时检测(通用能力)
@@ -202,7 +249,7 @@ func newTimeoutHandler() *TimeoutHandler {
 	}
 }
 
-func (h *TimeoutHandler) OnBoot(ctx *ConnContext) {
+func (h *TimeoutHandler) OnBoot(ctx *BaseContext) {
 	defer ctx.Next()
 	h.once.Do(func() {
 		h.eventEngine = ctx.eventEngine
@@ -214,50 +261,68 @@ func (h *TimeoutHandler) OnBoot(ctx *ConnContext) {
 	})
 }
 
-// expire 按时间轮中的连接编号查找并关闭空闲连接，已离线的编号直接忽略。
-func (h *TimeoutHandler) expire(key, _ any) {
-	conn, ok := h.eventEngine.connMap.Load(key)
+// idleTimer 持有独立计数器、版本和地址快照，不引用连接或业务状态。
+type idleTimer struct {
+	remoteAddr string        // 超时日志使用的建连地址
+	current    *atomic.Int64 // 事件循环和时间轮共享的版本
+	version    int64         // 设置任务时的版本快照
+}
+
+// expire 仅当前计时版本可原子取得关闭权，忽略续期前已调度的回调。
+func (h *TimeoutHandler) expire(key, value any) {
+	entry, ok := h.eventEngine.connMap.Load(key)
 	if !ok {
 		return
 	}
-	if c, ok := conn.(gnet.Conn); ok {
+	timer, ok := value.(idleTimer)
+	if !ok || timer.current == nil || timer.version <= 0 || !timer.current.CompareAndSwap(timer.version, idleExpired) {
+		return
+	}
+	if c, ok := entry.(gnet.Conn); ok {
 		if err := c.Close(); err != nil {
-			logx.Errorf("关闭空闲连接 %v 失败: %v", key, err)
+			logx.Errorf("[TimeoutHandler] 关闭空闲连接 %d remote=%s 失败: %v", key, timer.remoteAddr, err)
 		}
 	}
 }
 
 // OnOpen 为新连接启动空闲计时。
-func (h *TimeoutHandler) OnOpen(ctx *ConnContext) {
-	h.reset(ctx)
-	ctx.Next()
-}
+func (h *TimeoutHandler) OnOpen(ctx *ConnContext) { h.reset(ctx) }
 
-// reset 按连接编号独立计时，调度失败时记录错误。
+// OnTraffic 在处理上行帧前续期，超时已生效时停止处理。
+func (h *TimeoutHandler) OnTraffic(ctx *ConnContext) { h.reset(ctx) }
+
+// reset 由所属事件循环串行调用，与超时回调竞争版本，续期失败则终止连接。
 func (h *TimeoutHandler) reset(ctx *ConnContext) {
-	id := ctx.State().ID()
-	if err := h.timingWheel.SetTimer(id, nil, h.readDeadline); err != nil {
-		logx.Errorf("设置连接 %d 超时失败: %v", id, err)
+	state := ctx.State()
+	version := state.version.Load()
+	if version < 0 || !state.version.CompareAndSwap(version, version+1) {
+		ctx.Terminate()
+		return
 	}
-}
-
-// OnTraffic 收到上行数据即重置空闲计时，再交给后续处理器。
-func (h *TimeoutHandler) OnTraffic(ctx *ConnContext) {
-	h.reset(ctx)
+	timer := idleTimer{current: state.version, version: version + 1, remoteAddr: ctx.RemoteAddr()}
+	if err := h.timingWheel.SetTimer(state.ID(), timer, h.readDeadline); err != nil {
+		logx.Errorf("[TimeoutHandler] 设置连接 %d remote=%s 超时失败: %v", state.ID(), ctx.RemoteAddr(), err)
+		ctx.Terminate()
+		return
+	}
 	ctx.Next()
 }
 
-// OnClose 清理当前编号的超时任务。
+// OnClose 停止续期，仅在时间轮已取得关闭权时记录超时断开，然后清理计时任务。
 func (h *TimeoutHandler) OnClose(ctx *ConnContext) {
-	id := ctx.State().ID()
+	state := ctx.State()
+	id := state.ID()
+	if state.version.Swap(connectionClosed) == idleExpired {
+		logx.Infof("[TimeoutHandler] 空闲超时，连接已断开 id=%d remote=%s", id, ctx.RemoteAddr())
+	}
 	if err := h.timingWheel.RemoveTimer(id); err != nil {
-		logx.Errorf("移除连接 %d 超时失败: %v", id, err)
+		logx.Errorf("[TimeoutHandler] 移除连接 %d remote=%s 超时失败: %v", id, ctx.RemoteAddr(), err)
 	}
 	ctx.Next()
 }
 
 // OnShutdown 在服务停止时回收时间轮。
-func (h *TimeoutHandler) OnShutdown(ctx *ConnContext) {
+func (h *TimeoutHandler) OnShutdown(ctx *BaseContext) {
 	h.timingWheel.Stop()
 	ctx.Next()
 }

@@ -23,7 +23,7 @@ func main() {
 		c, err := net.DialTimeout("tcp", *addr, 5*time.Second)
 		if err == nil {
 			log.Printf("[连接] %s", *addr)
-			err = serve(c, *id, 20*time.Second)
+			err = serve(c, *id, 3*time.Second)
 			_ = c.Close()
 		}
 		log.Printf("[断线] %v，3 秒后重连", err)
@@ -36,14 +36,14 @@ func serve(c net.Conn, id string, interval time.Duration) error {
 	if err := c.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		return err
 	}
-	if _, err := c.Write(protocol.Encode(protocol.Register, id)); err != nil {
+	if _, err := c.Write(protocol.Encode(protocol.Packet{Header: protocol.Header{Code: protocol.Register, Dst: protocol.Uplink}, Data: []byte(id)})); err != nil {
 		return err
 	}
-	kind, body, err := protocol.Read(c)
+	packet, err := protocol.Read(c, protocol.Downlink)
 	if err != nil {
 		return err
 	}
-	if kind != protocol.Register || body != id {
+	if packet.Code != protocol.Register || string(packet.Data) != id {
 		return protocol.ErrFrame
 	}
 	log.Printf("[注册] %s 注册成功", id)
@@ -54,15 +54,15 @@ func serve(c net.Conn, id string, interval time.Duration) error {
 		if err = c.SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
 			return err
 		}
-		kind, body, err = protocol.Read(c)
+		packet, err = protocol.Read(c, protocol.Downlink)
 		if err != nil {
 			return err
 		}
-		switch kind {
+		switch packet.Code {
 		case protocol.Heartbeat:
 			log.Print("[心跳] 收到应答")
 		case protocol.Data:
-			log.Printf("[下发] %q", body)
+			log.Printf("[下发] %q", packet.Data)
 		default:
 			return protocol.ErrFrame
 		}
@@ -80,7 +80,7 @@ func heartbeat(c net.Conn, interval time.Duration, done <-chan struct{}) {
 		case <-tick.C:
 			err := c.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if err == nil {
-				_, err = c.Write(protocol.Encode(protocol.Heartbeat, ""))
+				_, err = c.Write(protocol.Encode(protocol.Packet{Header: protocol.Header{Code: protocol.Heartbeat, Dst: protocol.Uplink}}))
 			}
 			if err != nil {
 				_ = c.Close()

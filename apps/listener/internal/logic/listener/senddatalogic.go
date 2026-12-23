@@ -44,7 +44,12 @@ func (l *SendDataLogic) SendData(in *pb.SendDataRequest) (*pb.SendDataResponse, 
 	if connID == 0 {
 		return nil, status.Error(codes.NotFound, "设备离线")
 	}
-	err := l.svcCtx.NetServer.Send(connID, protocol.Encode(protocol.Data, data))
+	err := l.svcCtx.NetServer.Send(connID, protocol.Encode(protocol.Packet{
+		Header: protocol.Header{
+			Code: protocol.Data,
+			Dst:  protocol.Downlink,
+		},
+		Data: []byte(data)}))
 	if errors.Is(err, netserver.ErrConnNotFound) {
 		return nil, status.Error(codes.NotFound, "设备离线")
 	}

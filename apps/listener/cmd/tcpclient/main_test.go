@@ -16,16 +16,16 @@ func TestServe(t *testing.T) {
 	_ = s.SetDeadline(time.Now().Add(2 * time.Second))
 	result := make(chan error, 1)
 	go func() { result <- serve(c, "A", 10*time.Millisecond) }()
-	for _, k := range []byte{protocol.Register, protocol.Heartbeat} {
-		kind, body, err := protocol.Read(s)
-		if err != nil || kind != k || k == protocol.Register && body != "A" {
-			t.Fatalf("%d %q %v", kind, body, err)
+	for _, k := range []uint16{protocol.Register, protocol.Heartbeat} {
+		packet, err := protocol.Read(s, protocol.Uplink)
+		if err != nil || packet.Code != k || k == protocol.Register && string(packet.Data) != "A" {
+			t.Fatalf("%d %q %v", packet.Code, packet.Data, err)
 		}
-		if _, err = s.Write(protocol.Encode(k, body)); err != nil {
+		if _, err = s.Write(protocol.Encode(protocol.Packet{Header: protocol.Header{Code: k, Dst: protocol.Downlink}, Data: packet.Data})); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Write(append(protocol.Encode(protocol.Data, "ON"), 4, 0, 0)); err != nil {
+	if _, err := s.Write(append(protocol.Encode(protocol.Packet{Header: protocol.Header{Code: protocol.Data, Dst: protocol.Downlink}, Data: []byte("ON")}), protocol.Encode(protocol.Packet{Header: protocol.Header{Code: protocol.Heartbeat, Dst: protocol.Uplink}})...)); err != nil {
 		t.Fatal(err)
 	}
 	select {

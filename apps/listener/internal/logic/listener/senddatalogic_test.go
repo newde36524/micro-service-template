@@ -27,10 +27,9 @@ func (c *fakeConn) Context() any               { return c.state }
 func (c *fakeConn) SetContext(v any)           { c.state = v }
 func (c *fakeConn) InboundBuffered() int       { return len(c.input) }
 func (c *fakeConn) Peek(n int) ([]byte, error) { return c.input[:n], nil }
-func (c *fakeConn) Next(n int) ([]byte, error) {
-	b := c.input[:n]
+func (c *fakeConn) Discard(n int) (int, error) {
 	c.input = c.input[n:]
-	return b, nil
+	return n, nil
 }
 func (*fakeConn) Write(b []byte) (int, error) { return len(b), nil }
 
@@ -71,11 +70,11 @@ func TestDelivery(t *testing.T) {
 	if srv.calls != 0 {
 		t.Fatal("unexpected send")
 	}
-	a := &fakeConn{input: []byte("\x01\x00\x01A")}
+	a := &fakeConn{input: []byte("\x00\x01\x00\x01\x00\x00A")}
 	e.OnOpen(a)
 	e.OnTraffic(a)
 	check(req, codes.OK)
-	if srv.id == 0 || srv.id != h.ConnectionID("A") || srv.frame != "\x03\x00\x02ON" || srv.calls != 1 {
+	if srv.id == 0 || srv.id != h.ConnectionID("A") || srv.frame != "\x00\x02\x00\x03\x00\x01ON" || srv.calls != 1 {
 		t.Fatal("routing")
 	}
 	srv.err = io.ErrClosedPipe
@@ -85,7 +84,7 @@ func TestDelivery(t *testing.T) {
 	srv.err = nil
 	old := srv.id
 	e.OnClose(a, nil)
-	b := &fakeConn{input: []byte("\x01\x00\x01B")}
+	b := &fakeConn{input: []byte("\x00\x01\x00\x01\x00\x00B")}
 	e.OnOpen(b)
 	e.OnTraffic(b)
 	e.OnClose(a, nil)

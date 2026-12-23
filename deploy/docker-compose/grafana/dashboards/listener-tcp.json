@@ -1,0 +1,622 @@
+{
+  "uid": "listener-tcp",
+  "title": "TCP 设备连接与收包",
+  "tags": [
+    "listener",
+    "tcp"
+  ],
+  "schemaVersion": 40,
+  "version": 3,
+  "timezone": "Asia/Shanghai",
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "采集状态",
+      "description": "任一 listener 目标抓取失败时显示异常。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min(up{job=\"listener\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "采集状态"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "抓取失败",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "正常",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "noValue": "无采集目标"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "在线连接",
+      "description": "包含已建立但尚未注册的 TCP 连接。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(listener_tcp_connections{job=\"listener\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "在线连接"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "收包 QPS",
+      "description": "最近一分钟平均每秒收到的完整上行帧数，至少需要两个抓取样本。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(listener_tcp_packets_received_total{job=\"listener\"}[1m]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "收包 QPS"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "进程累计收包",
+      "description": "当前进程自启动以来收到的完整上行帧，重启后归零。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 0,
+        "w": 7,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(listener_tcp_packets_received_total{job=\"listener\"})",
+          "instant": true,
+          "range": false,
+          "legendFormat": "累计收包"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "本期收包 · ${period:text}",
+      "description": "以仪表盘结束时刻为准，按上海时间从本期开始累计。每月从 1 日开始。采样间隔 15 秒，缺失区间不补算。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 5,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum_over_time((\n sum(((listener_tcp_packets_received_total{job=\"listener\"} - listener_tcp_packets_received_total{job=\"listener\"} offset 15s) >= 0) or (listener_tcp_packets_received_total{job=\"listener\"} < listener_tcp_packets_received_total{job=\"listener\"} offset 15s))\n * on() group_left(period) count_values(\"period\", (\n((vector(time() - 1 + 28800) - ((vector(time() - 1 + 28800) % 86400) % (60 * ${period:raw})) - 28800) and on() (vector(${period:raw}) != 44640))\n or (floor(vector(time() - 1 + 28800) / 86400) * 86400 - 28800 - (day_of_month(vector(time() - 1 + 28800)) - 1) * 86400)\n) * 1000)\n)[${period:raw}m:15s])\nand on(period) count_values(\"period\", (\n((vector(time() + 28800) - ((vector(time() + 28800) % 86400) % (60 * ${period:raw})) - 28800) and on() (vector(${period:raw}) != 44640))\n or (floor(vector(time() + 28800) / 86400) * 86400 - 28800 - (day_of_month(vector(time() + 28800)) - 1) * 86400)\n) * 1000)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "本期收包"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "暂无样本"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "分时收包 · ${period:text}",
+      "description": "横轴为上海时间周期起点。展示近 12 个周期（最长 90 天），最早一段及本期可能不完整。仅统计有样本的区间。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 5,
+        "w": 19,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum_over_time((\n sum(((listener_tcp_packets_received_total{job=\"listener\"} - listener_tcp_packets_received_total{job=\"listener\"} offset 15s) >= 0) or (listener_tcp_packets_received_total{job=\"listener\"} < listener_tcp_packets_received_total{job=\"listener\"} offset 15s))\n * on() group_left(period) count_values(\"period\", (\n((vector(time() - 1 + 28800) - ((vector(time() - 1 + 28800) % 86400) % (60 * ${period:raw})) - 28800) and on() (vector(${period:raw}) != 44640))\n or (floor(vector(time() - 1 + 28800) / 86400) * 86400 - 28800 - (day_of_month(vector(time() - 1 + 28800)) - 1) * 86400)\n) * 1000)\n)[${history:raw}m:15s])",
+          "instant": true,
+          "range": false,
+          "legendFormat": "收包数",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "noValue": "暂无样本"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "vertical",
+        "showValue": "always",
+        "groupWidth": 0.76,
+        "barWidth": 0.88,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        },
+        "xTickLabelRotation": -25
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "period",
+                "Value"
+              ]
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "period",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "period",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "period",
+                "destinationType": "time"
+              }
+            ]
+          }
+        },
+        {
+          "id": "formatTime",
+          "options": {
+            "timeField": "period",
+            "outputFormat": "MM-DD HH:mm",
+            "timezone": "Asia/Shanghai"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "period": 0,
+              "Value": 1
+            },
+            "renameByName": {
+              "period": "周期起点",
+              "Value": "收包数"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "在线连接趋势",
+      "description": "包含已建立但尚未注册的 TCP 连接。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(listener_tcp_connections{job=\"listener\"})",
+          "instant": false,
+          "range": true,
+          "legendFormat": "在线连接趋势"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "收包 QPS 趋势",
+      "description": "最近一分钟平均每秒收到的完整上行帧数，至少需要两个抓取样本。",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(listener_tcp_packets_received_total{job=\"listener\"}[1m]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "收包 QPS 趋势"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "min": 0,
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "period",
+        "label": "收包统计周期",
+        "description": "自定义请输入 1 至 1440 的整数分钟数，例如 20，每天零点重新分段。每月按上海时间每月 1 日开始。",
+        "type": "custom",
+        "query": "1 分钟 : 1, 5 分钟 : 5, 10 分钟 : 10, 15 分钟 : 15, 30 分钟 : 30, 每小时 : 60, 每天 : 1440, 每月 : 44640",
+        "options": [
+          {
+            "text": "1 分钟",
+            "value": "1",
+            "selected": false
+          },
+          {
+            "text": "5 分钟",
+            "value": "5",
+            "selected": false
+          },
+          {
+            "text": "10 分钟",
+            "value": "10",
+            "selected": false
+          },
+          {
+            "text": "15 分钟",
+            "value": "15",
+            "selected": false
+          },
+          {
+            "text": "30 分钟",
+            "value": "30",
+            "selected": false
+          },
+          {
+            "text": "每小时",
+            "value": "60",
+            "selected": true
+          },
+          {
+            "text": "每天",
+            "value": "1440",
+            "selected": false
+          },
+          {
+            "text": "每月",
+            "value": "44640",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "每小时",
+          "value": "60",
+          "selected": true
+        },
+        "allowCustomValue": true,
+        "hide": 0,
+        "multi": false,
+        "includeAll": false
+      },
+      {
+        "name": "history",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "query_result(count_values(\"minutes\", clamp_max(vector(${period:raw} * 12), 129600)))",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "query_result(count_values(\"minutes\", clamp_max(vector(${period:raw} * 12), 129600)))",
+        "regex": "/minutes=\"([0-9]+)\"/",
+        "refresh": 1,
+        "hide": 2,
+        "skipUrlSync": true,
+        "options": [],
+        "current": {},
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  }
+}
