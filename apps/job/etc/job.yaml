@@ -20,7 +20,7 @@ Telemetry:
 DevServer:
   Enabled: true
   Host: 0.0.0.0
-  Port: 6061
+  Port: 6065
   EnableMetrics: true
   EnablePprof: false
 

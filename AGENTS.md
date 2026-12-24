@@ -28,6 +28,7 @@
 | --- | --- |
 | `apps/client` | 用户端 HTTP API |
 | `apps/admin` | 管理端 HTTP API |
+| [`apps/listener`](apps/listener/README.md) | 管理设备 TCP 长连接、注册与心跳，通过 gRPC 提供消息下发服务，也可调用 `sys` 的 gRPC 服务 |
 | `apps/sys` | 内部 gRPC 服务，承载多个 RPC service |
 | `apps/job` | 注册并执行 Asynq 异步任务，包括定时触发的任务 |
 | `apps/scheduler` | 按计划投递 Asynq 任务，由 `job` 执行 |

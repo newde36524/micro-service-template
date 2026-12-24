@@ -9,8 +9,14 @@ import (
 )
 
 // tcpMetrics 在进程内共享同一组监控处理器，避免重复注册指标。
-var tcpMetrics = sync.OnceValues(func() (*netserver.OnlineHandler, *netserver.RecvPackHandler) {
-	return netserver.NewOnlineHandler(), netserver.NewRecvPackHandler()
+var tcpMetrics = sync.OnceValue(func() []any {
+	return []any{
+		netserver.NewOnlineHandler(),
+		netserver.NewRecvPackHandler(),
+		netserver.NewErrorHandler(),
+		netserver.NewTraceHandler(),
+		netserver.NewDurationHandler(),
+	}
 })
 
 type ServiceContext struct {
@@ -21,8 +27,7 @@ type ServiceContext struct {
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	packets := handler.NewPacketHandler()
-	online, recv := tcpMetrics()
-	server := netserver.New(c.NetServer).Regist(online, recv, packets)
+	server := netserver.New(c.NetServer).Regist(tcpMetrics()...).Regist(packets)
 	return &ServiceContext{
 		Config:    c,
 		NetServer: server,
