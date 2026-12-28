@@ -2,6 +2,20 @@
 
 `listener` 基于 `gnet` 构建事件驱动的 TCP 服务。通用连接管理由 [netserver](../../common/netserver/README.md) 提供，设备协议解析、注册和心跳应答由 [PacketHandler](internal/handler/packet.go) 处理。服务端还通过 [SendData RPC](internal/logic/listener/senddatalogic.go) 向在线设备下发数据。
 
+## 设备协议与依赖
+
+按[本地开发环境](../../docs/development/local-dev.md#按需启动)启动 Kafka 和 ZooKeeper，等待 `listener-topic` 就绪。要验证消费和打印，请同时启动 Redis、sys 和 [iot](../iot/README.md)。仅检查 TCP 应答无法判断消息是否已写入 Kafka。
+
+[帧定义](internal/protocol/frame.go) 使用 6 字节头。正文长度与功能码各占 2 字节，均为大端序，随后是 1 字节保留标志和 1 字节方向。标志为 0，上行为 0，下行为 1。
+
+| 功能码 | 方向与条件 | 正文 |
+| --- | --- | --- |
+| `0x0001` | 首帧注册，上行成功后下行应答 | 设备 ID |
+| `0x0002` | 注册后上行心跳，服务端下行应答 | 空 |
+| `0x0003` | 仅服务端下发 | 1 至 4096 字节的 UTF-8 文本 |
+
+[消息契约](../../docs/development/kafka.md#消息契约)说明注册消息在 Kafka 中的格式。设备下发可通过 [client HTTP 示例](../client/readme.md#向在线设备下发文本)验证。
+
 ## 中间件如何执行
 
 `netserver` 为每类事件维护一条独立的处理链。中间件可以实现一个或多个[事件接口](../../common/netserver/handler.go)。事件触发时，只有实现了对应接口的中间件才会按注册顺序执行。
@@ -15,7 +29,7 @@
 | `OnTick`     | `OnTick(*netserver.BaseContext)`     | 周期性触发，默认间隔为 2 秒    |
 | `OnShutdown` | `OnShutdown(*netserver.BaseContext)` | 服务停止                       |
 
-[事件引擎](../../common/netserver/engine.go) 默认依次注册异常恢复、连接管理和空闲超时检测三个中间件。Listener 在 [NewServiceContext](internal/svc/servicecontext.go) 中追加指标、追踪、设备协议和 Kafka 处理器。每个合法上行帧完成应答后，以绑定的设备 ID 为 key，逐条推送原始注册帧和心跳帧 JSON，由 [iot](../iot/README.md) 消费。入队返回错误时关闭连接。TCP 应答不保证 Kafka 已收到消息，详见 [Kafka 推送](../../common/netserver/README.md#kafka-推送)。
+[事件引擎](../../common/netserver/engine.go) 默认依次注册异常恢复、连接管理和空闲超时检测三个中间件。Listener 在 [NewServiceContext](internal/svc/servicecontext.go) 中追加指标、追踪、设备协议和 Kafka 处理器。注册成功后，以绑定的设备 ID 为 key，推送原始注册帧 JSON，由 [iot](../iot/README.md) 消费。心跳照常应答、刷新空闲计时并计入收包指标，跳过 JSON 序列化和队列投递。入队返回错误时关闭连接。TCP 应答不保证 Kafka 已收到消息，详见 [Kafka 推送](../../common/netserver/README.md#kafka-推送)。
 
 ```go
 packets := handler.NewPacketHandler()
@@ -109,7 +123,7 @@ go run ./apps/listener/cmd/tcpclient -addr 127.0.0.1:12001 -id device_01
 
 ## 多设备长连接压测
 
-在仓库根目录执行以下命令。先启动本地 listener，再运行客户端。
+在仓库根目录执行以下命令。先启动本地 listener，再运行客户端。每次成功注册（包括重连注册）都会投递消息，持续心跳不会增加 Kafka 消息数。建议先用[小规模压测](cmd/tcpclient/readme.md#小规模压测)核对负载，再扩大并发，同时观察[消费积压](../../docs/development/kafka.md#排查消息链路)和 sys 标准输出量。
 
 ```sh
 go run ./apps/listener/cmd/tcpclient -addr 127.0.0.1:12001 -id load -load -clients 1000 -rate 100 -heartbeat 3s -duration 5m

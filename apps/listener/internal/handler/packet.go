@@ -67,7 +67,11 @@ func (h *PacketHandler) readAndAccept(ctx *netserver.ConnContext) ([]byte, bool,
 	if err := h.accept(ctx, packet); err != nil {
 		return nil, false, err
 	}
-	// accept 已确认连接绑定，心跳也使用注册时的设备 ID。
+	// 心跳已应答，继续拆包，跳过序列化和队列投递。
+	if packet.Code == protocol.Heartbeat {
+		return frame, true, nil
+	}
+
 	id := ctx.State().Data.(string)
 	payload, err := json.Marshal(packet)
 	if err != nil {

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-使设备注册和心跳消息通过独立的 Kafka 消费组逐条转发至系统服务，在 RPC 临时不可用时保留当前消费进度，便于从日志核对上行数据。
+使设备注册消息及历史积压消息通过独立的 Kafka 消费组逐条转发至系统服务，在 RPC 临时不可用时保留当前消费进度，便于从日志核对上行数据。
 
 ## Requirements
 
@@ -10,8 +10,12 @@
 apps/iot SHALL 使用独立消费组订阅 listener-topic，逐条通过网络调用 Sys.PrintIotMessage，sys SHALL 在日志记录收到的 key 和完整消息体。
 
 #### Scenario: 设备上行
-- **WHEN** 收到同一设备的一条注册和三条心跳消息且 RPC 正常
-- **THEN** 四条消息分别传递原始 key 和 value，sys 记录四条日志，处理成功后提交消费进度
+- **WHEN** 新设备注册后连续发送三次心跳，队列无历史积压且 RPC 正常
+- **THEN** iot 仅转发注册消息的原始 key 和 value，成功后提交消费进度，不因新心跳发起 RPC
+
+#### Scenario: 历史心跳
+- **WHEN** 队列中仍有旧版本写入的心跳
+- **THEN** iot 继续按原有规则转发，不删除消息或重置偏移量
 
 #### Scenario: 历史注册消息
 - **WHEN** 读取 key 为空的既有注册消息

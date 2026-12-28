@@ -268,51 +268,53 @@ func newPacketTestEngine() *netserver.EventEngine {
 	return e
 }
 
-// TestUplinkQueue 验证半包、合包、非法尾帧以及不同位置的推送失败。
+// TestUplinkQueue 验证分片注册只推送一次，合包和独立心跳均正常应答且不依赖队列。
 func TestUplinkQueue(t *testing.T) {
 	const register = "\x00\x01\x00\x01\x00\x00A"
 	const heartbeat = "\x00\x00\x00\x02\x00\x00"
-	for _, failAt := range []int{0, 1, 2, 3} {
+	const registerAck = "\x00\x01\x00\x01\x00\x01A"
+	const heartbeatAck = "\x00\x00\x00\x02\x00\x01"
+	for _, pushErr := range []error{nil, net.ErrClosed} {
 		e := netserver.NewEventEngine()
 		h := NewPacketHandler()
 		e.Regist(h)
 		calls := 0
-		netserver.NewBaseContext(e, nil).SetQueuePusher(func(_ context.Context, key, val string) error {
+		ctx := netserver.NewBaseContext(e, nil)
+		ctx.SetQueuePusher(func(_ context.Context, key, val string) error {
 			calls++
 			var packet protocol.Packet
-			want := heartbeat
-			if calls == 1 {
-				want = register
+			if json.Unmarshal([]byte(val), &packet) != nil || key != "A" || string(protocol.Encode(packet)) != register {
+				t.Errorf("unexpected uplink %q %q", key, val)
 			}
-			if json.Unmarshal([]byte(val), &packet) != nil || key != "A" || string(protocol.Encode(packet)) != want {
-				t.Errorf("unexpected uplink %d %q %q", calls, key, val)
-			}
-			if calls == failAt {
-				return net.ErrClosed
-			}
-			return nil
+			return pushErr
 		})
 		e.OnBoot(gnet.Engine{})
 		c := new(stream)
 		e.OnOpen(c)
 		c.input.WriteString(register[:4])
 		traffic(e, c)
-		if calls != 0 || c.closed {
+		if calls != 0 || c.closed || c.output.Len() != 0 {
 			t.Fatal("partial frame")
 		}
 		c.input.WriteString(register[4:] + heartbeat + heartbeat)
 		traffic(e, c)
-		want := failAt
-		if want == 0 {
-			want = 3
+		want := registerAck
+		if pushErr == nil {
+			want += heartbeatAck + heartbeatAck
 		}
-		if calls != want || c.closed != (failAt != 0) || c.output.Len() != 7+(want-1)*6 {
-			t.Fatalf("failAt=%d calls=%d closed=%v output=%x", failAt, calls, c.closed, c.output.Bytes())
+		if calls != 1 || c.closed != (pushErr != nil) || c.output.String() != want {
+			t.Fatalf("pushErr=%v calls=%d closed=%v output=%x", pushErr, calls, c.closed, c.output.Bytes())
 		}
-		if failAt == 0 {
+		if pushErr == nil {
+			ctx.SetQueuePusher(nil)
+			c.input.WriteString(heartbeat)
+			traffic(e, c)
+			if c.closed || c.output.String() != want+heartbeatAck || h.ConnectionID("A") == 0 {
+				t.Fatal("heartbeat requires queue or lost binding")
+			}
 			c.input.WriteString(register)
 			traffic(e, c)
-			if !c.closed || calls != 3 {
+			if !c.closed || calls != 1 {
 				t.Fatal("duplicate registration")
 			}
 		}

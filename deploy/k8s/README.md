@@ -2,6 +2,12 @@
 
 采用 K3s，一台 Linux 主机运行控制平面，另一台作为工作节点。默认两台主机都可调度工作负载。应用通过集群内 Service 通信，`client`、`admin` 和 `job` 使用 `sys:18080` 调用 RPC。MySQL 和 Redis 各运行一个实例，数据保存在 K3s 的 `local-path` 卷中。控制平面和存储各有单点，节点故障时需要从备份恢复。
 
+## 部署范围
+
+[镜像构建](Dockerfile)和[配置生成](render.py)仅覆盖 client、admin、sys、job、scheduler。现有清单未部署 listener、iot、Kafka 或 ZooKeeper，不能用这套清单验证设备上行和下发。
+
+注意，当前 [client 配置结构](../../apps/client/internal/config/config.go)包含 ListenerRPC，[客户端初始化](../../apps/client/internal/svc/servicecontext.go)会创建对应客户端，但 render.py 未生成这一项。部署前需核对配置加载及可用的 listener 地址，不能假设 client 已能启动。设备链路的本地验证见 [IoT 运行步骤](../../apps/iot/README.md#本地运行)。
+
 ## 安装集群
 
 两台主机使用不同的主机名，并在私网互通。允许工作节点访问控制平面的 TCP 6443，默认 Flannel VXLAN 还需要节点之间互通 UDP 8472。将 `install-k3s.sh` 放到两台主机上，将示例地址换成控制平面的私网地址。

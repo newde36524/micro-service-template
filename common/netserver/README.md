@@ -53,6 +53,8 @@ kafkaHandler := netserver.NewKafkaHandler([]string{"localhost:9092"}, "tcp-event
 server := netserver.New(cfg).Regist(kafkaHandler, packets)
 ```
 
-启动时，KafkaHandler 为引擎安装推送函数并调用 `ctx.Next()`。需要在启动或停机回调中推送的处理器应注册在它之后。收包回调可直接调用 [ctx.PushQueue(key, val)](context.go)，无需按连接初始化。停机时先执行下游回调，再等待在途调用结束并关闭生产者。未配置或已卸载时返回 `netserver.ErrQueuePusherNotFound`。
+示例中的 `cfg` 为 `NetConfig`，`packets` 为业务处理器。请确保目标主题存在。
+
+启动时，KafkaHandler 为引擎安装推送函数并调用 `ctx.Next()`。需要在启动或停机回调中推送的处理器应注册在它之后。收包回调可直接调用 [ctx.PushQueue(key, val)](context.go)，无需按连接初始化。停机时先执行下游回调，再等待在途调用结束并关闭生产者。推送函数执行期间持有引擎的队列读锁，回调中不要重入同一引擎的队列方法。未配置或已卸载时返回 `netserver.ErrQueuePusherNotFound`。
 
 推送函数绑定的是 `kq.Pusher.KPush`。默认异步批量发送，返回 nil 只表示本地接收，后续写入失败由依赖记录日志。默认按分区负载分配消息，传入 key 也不保证相同 key 的消息落在同一分区。`kq.WithSyncPush()` 会等待写入返回，在收包回调中使用会阻塞事件循环。

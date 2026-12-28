@@ -1,26 +1,28 @@
-#### 当前目录说明
+# 应用与端口
 
-当前是基础项目分类，如果后续新增项目，那么需要更新表格记录项目用途。
+从仓库根目录进入相应的应用目录后执行 `go run .`，默认配置路径相对于该目录。用 `-f` 指定其他配置。每个应用的 README 包含运行前提和验证方法。
 
-| 项目名称  | 名称         | 功能                             |
-| --------- | ------------ | -------------------------------- |
-| client    | 客户端       | 提供用户API                      |
-| admin     | 后台管理     | 提供管理员后台API                |
-| sys       | 系统核心服务 | 作为内部多端调用的核心服务       |
-| [listener](listener/README.md) | TCP 服务 | 接收设备上行帧并投递 Kafka |
-| [iot](iot/README.md) | 设备消息消费服务 | 订阅 Kafka 并调用 sys 打印上行消息 |
-| scheduler | 定时调度服务 | 提供后端系统定时任务的能力       |
-| job       | 任务服务     | 提供定时任务或异步事件的代码注册 |
+| 应用 | 默认配置 | 业务入口 | DevServer 配置端口 |
+| --- | --- | --- | --- |
+| [client](client/readme.md) | [client-api.yaml](client/etc/client-api.yaml) | HTTP 9002 | 6061 |
+| [admin](admin/readme.md) | [admin-api.yaml](admin/etc/admin-api.yaml) | HTTP 9001，先补齐 Auth | 6062 |
+| [listener](listener/README.md) | [listener.yaml](listener/etc/listener.yaml) | TCP 12001、gRPC 18081 | 6063 |
+| [sys](sys/readme.md) | [sys.yaml](sys/etc/sys.yaml) | gRPC 18080 | 6064 |
+| [job](job/README.md) | [job.yaml](job/etc/job.yaml) | Asynq 消费 | 6065 |
+| [scheduler](scheduler/readme.md) | [scheduler-api.yaml](scheduler/etc/scheduler-api.yaml) | 定时投递 | 6066 |
+| [iot](iot/README.md) | [iot.yaml](iot/etc/iot.yaml) | Kafka 消费 | 6067 |
 
-#### 依赖流程图
+DevServer 列表示 YAML 中的配置值。scheduler 入口没有显式调用 `SetUp()`，排查指标时应检查实际监听状态。[本地 Prometheus](../deploy/docker-compose/grafana/prometheus.yaml) 仅抓取前三项。
 
-```mermaid
-flowchart LR
-    listener -- Kafka --> iot
-    iot -- RPC --> sys
-    client -- RPC --> sys
-    admin -- RPC --> sys
-    client -- 异步任务 --> job
-    job -- RPC --> sys
-    scheduler -- 定时任务调度 --> job
-```
+## 按场景选择服务
+
+| 场景 | 调用路径 | 验证点 |
+| --- | --- | --- |
+| HTTP 调用内部服务 | client 或 admin → sys | DemoRPC.Ping 回显请求中的 ping |
+| 设备上行 | 设备 → listener → Kafka → iot → sys | sys 标准输出含设备 ID 和原始 JSON |
+| 设备下发 | client → listener → 已注册的设备 | HTTP 返回受理结果，设备端确认实际收到文本 |
+| 定时任务 | scheduler → Redis → job | 每分钟执行一次示例任务 |
+
+[架构图](../README.md#服务架构) · [基础依赖和监控](../docs/development/local-dev.md) · [RPC 开发](../docs/development/rpc.md)
+
+新增应用时同步维护本表、根目录架构图和 [AGENTS.md 项目职责](../AGENTS.md#项目职责)。

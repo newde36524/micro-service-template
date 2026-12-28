@@ -17,7 +17,8 @@
 | 设计、编写、评审或测试 Go 代码，包括接口源定义和代码生成 | [Go 分层、注释与验证](docs/development/go.md) |
 | 涉及 HTTP 接口契约、路由、鉴权、中间件、handler 或 goctl HTTP 生成 | [HTTP API](docs/development/http-api.md) |
 | 涉及 gRPC 服务定义、注册、服务发现、客户端调用或 protobuf 生成 | [RPC](docs/development/rpc.md) |
-| 涉及 Asynq 任务定义、投递、执行、重试、定时调度或 Kafka 领域事件 | [异步任务与定时调度](docs/development/async-tasks.md) |
+| 涉及 Asynq 任务定义、投递、执行、重试或定时调度 | [异步任务与定时调度](docs/development/async-tasks.md) |
+| 涉及 Kafka 消息契约、生产、消费、提交进度或失败重试 | [Kafka 设备上行消息](docs/development/kafka.md) |
 | 涉及表结构、字段、索引、Atlas 迁移、model、数据库查询、事务或外部副作用的执行时机 | [数据库、迁移与 Model](docs/development/database.md) |
 | 启动或排查本地基础依赖、可观测性组件 | [本地开发环境](docs/development/local-dev.md) |
 | 拟写提交消息或执行 Git 提交 | [Git 提交规范](docs/development/git-commit.md) |
@@ -26,9 +27,10 @@
 
 | 项目 | 职责 |
 | --- | --- |
-| `apps/client` | 用户端 HTTP API |
-| `apps/admin` | 管理端 HTTP API |
-| [`apps/listener`](apps/listener/README.md) | 管理设备 TCP 长连接、注册与心跳，通过 gRPC 提供消息下发服务，也可调用 `sys` 的 gRPC 服务 |
-| `apps/sys` | 内部 gRPC 服务，承载多个 RPC service |
-| `apps/job` | 注册并执行 Asynq 异步任务，包括定时触发的任务 |
-| `apps/scheduler` | 按计划投递 Asynq 任务，由 `job` 执行 |
+| [`apps/client`](apps/client/readme.md) | 用户端 HTTP API |
+| [`apps/admin`](apps/admin/readme.md) | 管理端 HTTP API |
+| [`apps/listener`](apps/listener/README.md) | 管理设备 TCP 长连接、注册与心跳，投递 Kafka 上行消息，通过 gRPC 提供消息下发服务 |
+| [`apps/iot`](apps/iot/README.md) | 消费设备上行消息，通过 gRPC 调用 `sys` 打印原始键值 |
+| [`apps/sys`](apps/sys/readme.md) | 内部 gRPC 服务，承载多个 RPC service |
+| [`apps/job`](apps/job/README.md) | 注册并执行 Asynq 异步任务，包括定时触发的任务 |
+| [`apps/scheduler`](apps/scheduler/readme.md) | 按计划投递 Asynq 任务，由 `job` 执行 |
