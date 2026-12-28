@@ -15,7 +15,7 @@
 | `OnTick`     | `OnTick(*netserver.BaseContext)`     | 周期性触发，默认间隔为 2 秒    |
 | `OnShutdown` | `OnShutdown(*netserver.BaseContext)` | 服务停止                       |
 
-[事件引擎](../../common/netserver/engine.go) 默认依次注册异常恢复、连接管理和空闲超时检测三个中间件。Listener 在 [NewServiceContext](internal/svc/servicecontext.go) 中追加指标、追踪、设备协议和 Kafka 处理器。注册应答写出并绑定设备后，使用空 key 推送注册帧 JSON，心跳不推送。入队返回错误时关闭连接。注册应答不保证 Kafka 已收到消息，详见 [Kafka 推送](../../common/netserver/README.md#kafka-推送)。
+[事件引擎](../../common/netserver/engine.go) 默认依次注册异常恢复、连接管理和空闲超时检测三个中间件。Listener 在 [NewServiceContext](internal/svc/servicecontext.go) 中追加指标、追踪、设备协议和 Kafka 处理器。每个合法上行帧完成应答后，以绑定的设备 ID 为 key，逐条推送原始注册帧和心跳帧 JSON，由 [iot](../iot/README.md) 消费。入队返回错误时关闭连接。TCP 应答不保证 Kafka 已收到消息，详见 [Kafka 推送](../../common/netserver/README.md#kafka-推送)。
 
 ```go
 packets := handler.NewPacketHandler()

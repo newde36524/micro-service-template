@@ -268,9 +268,11 @@ func newPacketTestEngine() *netserver.EventEngine {
 	return e
 }
 
-// TestRegistrationQueue 验证注册与心跳合包只发送一次注册，入队失败请求关闭。
-func TestRegistrationQueue(t *testing.T) {
-	for _, pushErr := range []error{nil, net.ErrClosed} {
+// TestUplinkQueue 验证半包、合包、非法尾帧以及不同位置的推送失败。
+func TestUplinkQueue(t *testing.T) {
+	const register = "\x00\x01\x00\x01\x00\x00A"
+	const heartbeat = "\x00\x00\x00\x02\x00\x00"
+	for _, failAt := range []int{0, 1, 2, 3} {
 		e := netserver.NewEventEngine()
 		h := NewPacketHandler()
 		e.Regist(h)
@@ -278,23 +280,46 @@ func TestRegistrationQueue(t *testing.T) {
 		netserver.NewBaseContext(e, nil).SetQueuePusher(func(_ context.Context, key, val string) error {
 			calls++
 			var packet protocol.Packet
-			if json.Unmarshal([]byte(val), &packet) != nil || key != "" || packet.Code != protocol.Register || string(packet.Data) != "A" {
-				t.Errorf("unexpected registration %q %q", key, val)
+			want := heartbeat
+			if calls == 1 {
+				want = register
 			}
-			return pushErr
+			if json.Unmarshal([]byte(val), &packet) != nil || key != "A" || string(protocol.Encode(packet)) != want {
+				t.Errorf("unexpected uplink %d %q %q", calls, key, val)
+			}
+			if calls == failAt {
+				return net.ErrClosed
+			}
+			return nil
 		})
 		e.OnBoot(gnet.Engine{})
 		c := new(stream)
 		e.OnOpen(c)
-		c.input.WriteString("\x00\x01\x00\x01\x00\x00A\x00\x00\x00\x02\x00\x00")
+		c.input.WriteString(register[:4])
 		traffic(e, c)
-		if calls != 1 || c.closed != (pushErr != nil) || (pushErr == nil && c.output.Len() != 13) {
-			t.Errorf("calls=%d closed=%v output=%x", calls, c.closed, c.output.Bytes())
+		if calls != 0 || c.closed {
+			t.Fatal("partial frame")
+		}
+		c.input.WriteString(register[4:] + heartbeat + heartbeat)
+		traffic(e, c)
+		want := failAt
+		if want == 0 {
+			want = 3
+		}
+		if calls != want || c.closed != (failAt != 0) || c.output.Len() != 7+(want-1)*6 {
+			t.Fatalf("failAt=%d calls=%d closed=%v output=%x", failAt, calls, c.closed, c.output.Bytes())
+		}
+		if failAt == 0 {
+			c.input.WriteString(register)
+			traffic(e, c)
+			if !c.closed || calls != 3 {
+				t.Fatal("duplicate registration")
+			}
 		}
 		e.OnClose(c, nil)
-		if h.ConnectionID("A") != 0 {
-			t.Error("stale binding")
-		}
 		e.OnShutdown(gnet.Engine{})
+		if h.ConnectionID("A") != 0 {
+			t.Fatal("stale binding")
+		}
 	}
 }

@@ -27,3 +27,9 @@ func (s *SysServer) Ping(ctx context.Context, in *sys.Request) (*sys.Response, e
 	l := syslogic.NewPingLogic(ctx, s.svcCtx)
 	return l.Ping(in)
 }
+
+// 打印上行消息，正常返回空响应。
+func (s *SysServer) PrintIotMessage(ctx context.Context, in *sys.PrintIotMessageRequest) (*sys.PrintIotMessageResponse, error) {
+	l := syslogic.NewPrintIotMessageLogic(ctx, s.svcCtx)
+	return l.PrintIotMessage(in)
+}

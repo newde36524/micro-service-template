@@ -67,6 +67,15 @@ func (h *PacketHandler) readAndAccept(ctx *netserver.ConnContext) ([]byte, bool,
 	if err := h.accept(ctx, packet); err != nil {
 		return nil, false, err
 	}
+	// accept 已确认连接绑定，心跳也使用注册时的设备 ID。
+	id := ctx.State().Data.(string)
+	payload, err := json.Marshal(packet)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := ctx.PushQueue(id, string(payload)); err != nil {
+		return nil, false, err
+	}
 	return frame, true, nil
 }
 
@@ -120,12 +129,6 @@ func (h *PacketHandler) accept(ctx *netserver.ConnContext, packet protocol.Packe
 	h.connections[id] = state.ID()
 	published = true
 	h.mu.Unlock()
-
-	bs, _ := json.Marshal(packet)
-	err := ctx.PushQueue("", string(bs))
-	if err != nil {
-		return err
-	}
 
 	return nil
 }

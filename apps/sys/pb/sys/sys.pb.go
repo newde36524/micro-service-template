@@ -109,6 +109,98 @@ func (x *Response) GetPong() string {
 	return ""
 }
 
+// PrintIotMessageRequest 保留 Kafka 消息的键和原始内容。
+type PrintIotMessageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 设备 ID，历史消息可为空。
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// 原始上行帧 JSON 字节。
+	Value         []byte `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintIotMessageRequest) Reset() {
+	*x = PrintIotMessageRequest{}
+	mi := &file_sys_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintIotMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintIotMessageRequest) ProtoMessage() {}
+
+func (x *PrintIotMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintIotMessageRequest.ProtoReflect.Descriptor instead.
+func (*PrintIotMessageRequest) Descriptor() ([]byte, []int) {
+	return file_sys_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PrintIotMessageRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *PrintIotMessageRequest) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// PrintIotMessageResponse 表示打印请求已处理。
+type PrintIotMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintIotMessageResponse) Reset() {
+	*x = PrintIotMessageResponse{}
+	mi := &file_sys_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintIotMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintIotMessageResponse) ProtoMessage() {}
+
+func (x *PrintIotMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintIotMessageResponse.ProtoReflect.Descriptor instead.
+func (*PrintIotMessageResponse) Descriptor() ([]byte, []int) {
+	return file_sys_proto_rawDescGZIP(), []int{3}
+}
+
 var File_sys_proto protoreflect.FileDescriptor
 
 const file_sys_proto_rawDesc = "" +
@@ -117,9 +209,14 @@ const file_sys_proto_rawDesc = "" +
 	"\aRequest\x12\x12\n" +
 	"\x04ping\x18\x01 \x01(\tR\x04ping\"\x1e\n" +
 	"\bResponse\x12\x12\n" +
-	"\x04pong\x18\x01 \x01(\tR\x04pong2*\n" +
+	"\x04pong\x18\x01 \x01(\tR\x04pong\"@\n" +
+	"\x16PrintIotMessageRequest\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\fR\x05value\"\x19\n" +
+	"\x17PrintIotMessageResponse2x\n" +
 	"\x03Sys\x12#\n" +
-	"\x04Ping\x12\f.sys.Request\x1a\r.sys.ResponseB(Z&micro-service-template/apps/sys/pb/sysb\x06proto3"
+	"\x04Ping\x12\f.sys.Request\x1a\r.sys.Response\x12L\n" +
+	"\x0fPrintIotMessage\x12\x1b.sys.PrintIotMessageRequest\x1a\x1c.sys.PrintIotMessageResponseB(Z&micro-service-template/apps/sys/pb/sysb\x06proto3"
 
 var (
 	file_sys_proto_rawDescOnce sync.Once
@@ -133,16 +230,20 @@ func file_sys_proto_rawDescGZIP() []byte {
 	return file_sys_proto_rawDescData
 }
 
-var file_sys_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_sys_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_sys_proto_goTypes = []any{
-	(*Request)(nil),  // 0: sys.Request
-	(*Response)(nil), // 1: sys.Response
+	(*Request)(nil),                 // 0: sys.Request
+	(*Response)(nil),                // 1: sys.Response
+	(*PrintIotMessageRequest)(nil),  // 2: sys.PrintIotMessageRequest
+	(*PrintIotMessageResponse)(nil), // 3: sys.PrintIotMessageResponse
 }
 var file_sys_proto_depIdxs = []int32{
 	0, // 0: sys.Sys.Ping:input_type -> sys.Request
-	1, // 1: sys.Sys.Ping:output_type -> sys.Response
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
+	2, // 1: sys.Sys.PrintIotMessage:input_type -> sys.PrintIotMessageRequest
+	1, // 2: sys.Sys.Ping:output_type -> sys.Response
+	3, // 3: sys.Sys.PrintIotMessage:output_type -> sys.PrintIotMessageResponse
+	2, // [2:4] is the sub-list for method output_type
+	0, // [0:2] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -159,7 +260,7 @@ func file_sys_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sys_proto_rawDesc), len(file_sys_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

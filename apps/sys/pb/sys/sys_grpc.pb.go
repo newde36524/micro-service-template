@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Sys_Ping_FullMethodName = "/sys.Sys/Ping"
+	Sys_Ping_FullMethodName            = "/sys.Sys/Ping"
+	Sys_PrintIotMessage_FullMethodName = "/sys.Sys/PrintIotMessage"
 )
 
 // SysClient is the client API for Sys service.
@@ -27,6 +28,8 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type SysClient interface {
 	Ping(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error)
+	// 打印上行消息，正常返回空响应。
+	PrintIotMessage(ctx context.Context, in *PrintIotMessageRequest, opts ...grpc.CallOption) (*PrintIotMessageResponse, error)
 }
 
 type sysClient struct {
@@ -47,11 +50,23 @@ func (c *sysClient) Ping(ctx context.Context, in *Request, opts ...grpc.CallOpti
 	return out, nil
 }
 
+func (c *sysClient) PrintIotMessage(ctx context.Context, in *PrintIotMessageRequest, opts ...grpc.CallOption) (*PrintIotMessageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrintIotMessageResponse)
+	err := c.cc.Invoke(ctx, Sys_PrintIotMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SysServer is the server API for Sys service.
 // All implementations must embed UnimplementedSysServer
 // for forward compatibility.
 type SysServer interface {
 	Ping(context.Context, *Request) (*Response, error)
+	// 打印上行消息，正常返回空响应。
+	PrintIotMessage(context.Context, *PrintIotMessageRequest) (*PrintIotMessageResponse, error)
 	mustEmbedUnimplementedSysServer()
 }
 
@@ -64,6 +79,9 @@ type UnimplementedSysServer struct{}
 
 func (UnimplementedSysServer) Ping(context.Context, *Request) (*Response, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ping not implemented")
+}
+func (UnimplementedSysServer) PrintIotMessage(context.Context, *PrintIotMessageRequest) (*PrintIotMessageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PrintIotMessage not implemented")
 }
 func (UnimplementedSysServer) mustEmbedUnimplementedSysServer() {}
 func (UnimplementedSysServer) testEmbeddedByValue()             {}
@@ -104,6 +122,24 @@ func _Sys_Ping_Handler(srv interface{}, ctx context.Context, dec func(interface{
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Sys_PrintIotMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrintIotMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SysServer).PrintIotMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Sys_PrintIotMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SysServer).PrintIotMessage(ctx, req.(*PrintIotMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Sys_ServiceDesc is the grpc.ServiceDesc for Sys service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -114,6 +150,10 @@ var Sys_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ping",
 			Handler:    _Sys_Ping_Handler,
+		},
+		{
+			MethodName: "PrintIotMessage",
+			Handler:    _Sys_PrintIotMessage_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

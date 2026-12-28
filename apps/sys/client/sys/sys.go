@@ -14,11 +14,15 @@ import (
 )
 
 type (
-	Request  = sys.Request
-	Response = sys.Response
+	PrintIotMessageRequest  = sys.PrintIotMessageRequest
+	PrintIotMessageResponse = sys.PrintIotMessageResponse
+	Request                 = sys.Request
+	Response                = sys.Response
 
 	Sys interface {
 		Ping(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error)
+		// 打印上行消息，正常返回空响应。
+		PrintIotMessage(ctx context.Context, in *PrintIotMessageRequest, opts ...grpc.CallOption) (*PrintIotMessageResponse, error)
 	}
 
 	defaultSys struct {
@@ -35,4 +39,10 @@ func NewSys(cli zrpc.Client) Sys {
 func (m *defaultSys) Ping(ctx context.Context, in *Request, opts ...grpc.CallOption) (*Response, error) {
 	client := sys.NewSysClient(m.cli.Conn())
 	return client.Ping(ctx, in, opts...)
+}
+
+// 打印上行消息，正常返回空响应。
+func (m *defaultSys) PrintIotMessage(ctx context.Context, in *PrintIotMessageRequest, opts ...grpc.CallOption) (*PrintIotMessageResponse, error) {
+	client := sys.NewSysClient(m.cli.Conn())
+	return client.PrintIotMessage(ctx, in, opts...)
 }

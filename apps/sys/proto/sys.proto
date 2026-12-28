@@ -11,6 +11,19 @@ message Response {
   string pong = 1;
 }
 
+// PrintIotMessageRequest 保留 Kafka 消息的键和原始内容。
+message PrintIotMessageRequest {
+  // 设备 ID，历史消息可为空。
+  string key = 1;
+  // 原始上行帧 JSON 字节。
+  bytes value = 2;
+}
+
+// PrintIotMessageResponse 表示打印请求已处理。
+message PrintIotMessageResponse {}
+
 service Sys {
   rpc Ping(Request) returns(Response);
+  // 打印上行消息，正常返回空响应。
+  rpc PrintIotMessage(PrintIotMessageRequest) returns(PrintIotMessageResponse);
 }
