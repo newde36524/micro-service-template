@@ -2,6 +2,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"sync"
@@ -119,6 +120,13 @@ func (h *PacketHandler) accept(ctx *netserver.ConnContext, packet protocol.Packe
 	h.connections[id] = state.ID()
 	published = true
 	h.mu.Unlock()
+
+	bs, _ := json.Marshal(packet)
+	err := ctx.PushQueue("", string(bs))
+	if err != nil {
+		return err
+	}
+
 	return nil
 }
 

@@ -1,12 +1,14 @@
 package netserver
 
 import (
+	"context"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/panjf2000/gnet/v2"
+	"github.com/zeromicro/go-queue/kq"
 	"github.com/zeromicro/go-zero/core/collection"
 	"github.com/zeromicro/go-zero/core/logx"
 )
@@ -325,4 +327,45 @@ func (h *TimeoutHandler) OnClose(ctx *ConnContext) {
 func (h *TimeoutHandler) OnShutdown(ctx *BaseContext) {
 	h.timingWheel.Stop()
 	ctx.Next()
+}
+
+var (
+	_ OnBoot     = (*KafkaHandler)(nil)
+	_ OnShutdown = (*KafkaHandler)(nil)
+)
+
+// KafkaHandler 管理单个引擎的 Kafka 生产者。
+type KafkaHandler struct {
+	kafkaPusher interface { // 本引擎持有的生产者
+		KPush(context.Context, string, string) error
+		Close() error
+	}
+}
+
+// NewKafkaHandler 根据 broker 地址、主题及可选发送配置创建处理器，默认异步批量发送。
+func NewKafkaHandler(addrs []string, topic string, opts ...kq.PushOption) *KafkaHandler {
+	return &KafkaHandler{
+		kafkaPusher: kq.NewPusher(addrs, topic, opts...),
+	}
+}
+
+// OnBoot 为当前引擎安装生产者后继续启动链。
+func (h *KafkaHandler) OnBoot(ctx *BaseContext) {
+	ctx.SetQueuePusher(h.kafkaPusher.KPush)
+	ctx.Next()
+}
+
+// OnShutdown 在下游退出后卸载生产者，关闭失败时记录日志。
+func (h *KafkaHandler) OnShutdown(ctx *BaseContext) {
+	defer h.close(ctx)
+	ctx.Next()
+}
+
+// close 等待当前引擎的推送返回后关闭生产者。
+func (h *KafkaHandler) close(ctx *BaseContext) {
+	ctx.SetQueuePusher(nil)
+	err := h.kafkaPusher.Close()
+	if err != nil {
+		logx.Errorf("[KafkaHandler] OnShutdown h.pusher.Close err: %v", err)
+	}
 }

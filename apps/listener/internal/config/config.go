@@ -9,4 +9,10 @@ import (
 type Config struct {
 	zrpc.RpcServerConf
 	NetServer netserver.NetConfig
+	KqPusher  KqPusher
+}
+
+type KqPusher struct {
+	Addrs []string
+	Topic string
 }

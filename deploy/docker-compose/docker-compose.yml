@@ -37,8 +37,8 @@ services:
     ports:
       - "9092:9092"
     environment:
-      - KAFKA_CREATE_TOPICS="kuaima-log:1:1"
-      - KAFKA_ADVERTISED_HOST_NAME=kafka
+      - KAFKA_CREATE_TOPICS=listener-topic:1:1
+      - KAFKA_ADVERTISED_HOST_NAME=127.0.0.1
       # 未设置 KAFKA_ADVERTISED_PORT 时脚本会生成空的 advertised.port 导致启动失败
       # When KAFKA_ADVERTISED_PORT is not set, the script generates empty advertised.port causing startup failure
       - KAFKA_ADVERTISED_PORT=9092

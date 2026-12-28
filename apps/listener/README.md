@@ -1,6 +1,6 @@
 # Listener TCP 服务
 
-`listener` 基于 `gnet` 构建事件驱动的 TCP 服务。通用连接管理由 [netserver](../../common/netserver/) 提供，设备协议解析、注册和心跳应答由 [PacketHandler](internal/handler/packet.go) 处理。服务端还通过 [SendData RPC](internal/logic/listener/senddatalogic.go) 向在线设备下发数据。
+`listener` 基于 `gnet` 构建事件驱动的 TCP 服务。通用连接管理由 [netserver](../../common/netserver/README.md) 提供，设备协议解析、注册和心跳应答由 [PacketHandler](internal/handler/packet.go) 处理。服务端还通过 [SendData RPC](internal/logic/listener/senddatalogic.go) 向在线设备下发数据。
 
 ## 中间件如何执行
 
@@ -15,12 +15,12 @@
 | `OnTick`     | `OnTick(*netserver.BaseContext)`     | 周期性触发，默认间隔为 2 秒    |
 | `OnShutdown` | `OnShutdown(*netserver.BaseContext)` | 服务停止                       |
 
-[事件引擎](../../common/netserver/engine.go) 默认依次注册异常恢复、连接管理和空闲超时检测三个中间件。Listener 在 [NewServiceContext](internal/svc/servicecontext.go) 中追加指标和设备协议处理器。
+[事件引擎](../../common/netserver/engine.go) 默认依次注册异常恢复、连接管理和空闲超时检测三个中间件。Listener 在 [NewServiceContext](internal/svc/servicecontext.go) 中追加指标、追踪、设备协议和 Kafka 处理器。注册应答写出并绑定设备后，使用空 key 推送注册帧 JSON，心跳不推送。入队返回错误时关闭连接。注册应答不保证 Kafka 已收到消息，详见 [Kafka 推送](../../common/netserver/README.md#kafka-推送)。
 
 ```go
 packets := handler.NewPacketHandler()
-online, recv := tcpMetrics()
-server := netserver.New(c.NetServer).Regist(online, recv, packets)
+kafkaHandler := netserver.NewKafkaHandler(c.KqPusher.Addrs, c.KqPusher.Topic)
+server := netserver.New(c.NetServer).Regist(tcpMetrics()...).Regist(packets, kafkaHandler)
 ```
 
 以 `OnTraffic` 为例，异常恢复处理器先设置 panic 恢复逻辑，超时处理器刷新空闲计时，收包指标处理器调用 `ctx.Next()` 交给 `PacketHandler` 拆帧。拆帧结束后，指标处理器再统计本次收到的完整帧数。在线连接数处理器只处理建连和断开事件，因此不参与这条链。
@@ -51,7 +51,7 @@ func (OpenLogger) OnOpen(ctx *netserver.ConnContext) {
 在 `NewServiceContext` 中将原来的注册语句替换为以下代码，保留已有的指标和协议处理器。
 
 ```go
-server := netserver.New(c.NetServer).Regist(online, recv, handler.OpenLogger{}, packets)
+server := netserver.New(c.NetServer).Regist(tcpMetrics()...).Regist(handler.OpenLogger{}, packets, kafkaHandler)
 ```
 
 - 调用 `ctx.Next()` 将当前事件交给下一个处理器。调用返回后，可以继续执行统计等收尾逻辑。

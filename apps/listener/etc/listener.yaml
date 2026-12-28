@@ -6,6 +6,11 @@ NetServer:
   ListenOn:  0.0.0.0:12001  
   Multicore: true
 
+KqPusher:
+  Topic: "listener-topic"
+  Addrs:
+    - "0.0.0.0:9092"
+
 DevServer:
   Enabled: true
   Host: 0.0.0.0

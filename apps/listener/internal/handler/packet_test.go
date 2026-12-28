@@ -2,9 +2,12 @@ package handler
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"net"
 	"testing"
 
+	"micro-service-template/apps/listener/internal/protocol"
 	"micro-service-template/common/netserver"
 
 	"github.com/panjf2000/gnet/v2"
@@ -29,7 +32,7 @@ func (c *stream) Write(b []byte) (int, error) { return c.output.Write(b) }
 
 // TestPacketHandler 验证头部与正文分片、连续心跳及非法上行。
 func TestPacketHandler(t *testing.T) {
-	e := netserver.NewEventEngine()
+	e := newPacketTestEngine()
 	e.Regist(NewPacketHandler())
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})
@@ -75,7 +78,7 @@ func (*failedAck) Write([]byte) (int, error) { return 0, net.ErrClosed }
 // TestBinding 验证应答失败释放占位，重复注册和旧关闭事件不覆盖当前编号。
 func TestBinding(t *testing.T) {
 	h := NewPacketHandler()
-	e := netserver.NewEventEngine()
+	e := newPacketTestEngine()
 	e.Regist(h)
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})
@@ -133,7 +136,7 @@ func (c *checkingAck) Write(frame []byte) (int, error) {
 // TestRegistrationLock 验证应答写入期间已预留 ID，写入成功后才上线。
 func TestRegistrationLock(t *testing.T) {
 	h := NewPacketHandler()
-	e := netserver.NewEventEngine()
+	e := newPacketTestEngine()
 	e.Regist(h)
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})
@@ -159,7 +162,7 @@ func (*shortAck) Write(b []byte) (int, error) { return len(b) - 1, nil }
 
 // TestTrafficErrors 验证预读失败、短写及中途遇到非法帧时的处理顺序。
 func TestTrafficErrors(t *testing.T) {
-	e := netserver.NewEventEngine()
+	e := newPacketTestEngine()
 	h := NewPacketHandler()
 	e.Regist(h)
 	e.OnBoot(gnet.Engine{})
@@ -207,7 +210,7 @@ func (*panicAck) Write([]byte) (int, error) { panic("ack") }
 // TestRegistrationRecovery 验证异常回滚、最大半包、批量心跳和迟到关闭。
 func TestRegistrationRecovery(t *testing.T) {
 	h := NewPacketHandler()
-	e := netserver.NewEventEngine()
+	e := newPacketTestEngine()
 	e.Regist(h)
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})
@@ -239,7 +242,7 @@ func TestRegistrationRecovery(t *testing.T) {
 
 // TestTwoRegistrations 验证同批第二次注册不会覆盖首个绑定或消费后续数据。
 func TestTwoRegistrations(t *testing.T) {
-	e := netserver.NewEventEngine()
+	e := newPacketTestEngine()
 	h := NewPacketHandler()
 	e.Regist(h)
 	e.OnBoot(gnet.Engine{})
@@ -255,5 +258,43 @@ func TestTwoRegistrations(t *testing.T) {
 	e.OnClose(c, nil)
 	if len(h.connections) != 0 {
 		t.Fatal("stale binding")
+	}
+}
+
+// newPacketTestEngine 创建使用内存推送函数的协议测试引擎。
+func newPacketTestEngine() *netserver.EventEngine {
+	e := netserver.NewEventEngine()
+	netserver.NewBaseContext(e, nil).SetQueuePusher(func(context.Context, string, string) error { return nil })
+	return e
+}
+
+// TestRegistrationQueue 验证注册与心跳合包只发送一次注册，入队失败请求关闭。
+func TestRegistrationQueue(t *testing.T) {
+	for _, pushErr := range []error{nil, net.ErrClosed} {
+		e := netserver.NewEventEngine()
+		h := NewPacketHandler()
+		e.Regist(h)
+		calls := 0
+		netserver.NewBaseContext(e, nil).SetQueuePusher(func(_ context.Context, key, val string) error {
+			calls++
+			var packet protocol.Packet
+			if json.Unmarshal([]byte(val), &packet) != nil || key != "" || packet.Code != protocol.Register || string(packet.Data) != "A" {
+				t.Errorf("unexpected registration %q %q", key, val)
+			}
+			return pushErr
+		})
+		e.OnBoot(gnet.Engine{})
+		c := new(stream)
+		e.OnOpen(c)
+		c.input.WriteString("\x00\x01\x00\x01\x00\x00A\x00\x00\x00\x02\x00\x00")
+		traffic(e, c)
+		if calls != 1 || c.closed != (pushErr != nil) || (pushErr == nil && c.output.Len() != 13) {
+			t.Errorf("calls=%d closed=%v output=%x", calls, c.closed, c.output.Bytes())
+		}
+		e.OnClose(c, nil)
+		if h.ConnectionID("A") != 0 {
+			t.Error("stale binding")
+		}
+		e.OnShutdown(gnet.Engine{})
 	}
 }

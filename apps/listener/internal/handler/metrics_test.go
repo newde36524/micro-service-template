@@ -16,8 +16,8 @@ func TestReceivedPackets(t *testing.T) {
 	previous := prometheus.DefaultRegisterer
 	prometheus.DefaultRegisterer = reg
 	t.Cleanup(func() { prometheus.DefaultRegisterer = previous })
-	e := netserver.NewEventEngine()
-	e.Regist(netserver.NewRecvPackHandler())
+	e := newPacketTestEngine()
+	e.Regist(netserver.NewRecvPackMetricsHandler())
 	e.Regist(NewPacketHandler())
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})

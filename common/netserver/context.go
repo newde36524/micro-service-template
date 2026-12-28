@@ -3,11 +3,20 @@ package netserver
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"sync/atomic"
 
 	"github.com/panjf2000/gnet/v2"
 )
+
+var (
+	// ErrQueuePusherNotFound 表示未安装或已卸载推送函数。
+	ErrQueuePusherNotFound = errors.New("queue pusher is not found")
+)
+
+// QueuePusher 使用当前事件上下文发送键值，返回入队或同步写入错误。
+type QueuePusher func(ctx context.Context, key, val string) error
 
 type BaseContext struct {
 	context.Context
@@ -41,6 +50,17 @@ func (c *BaseContext) WithValue(key, val any) {
 		c.Context = context.Background()
 	}
 	c.Context = context.WithValue(c.Context, key, val)
+}
+
+// SetQueuePusher 为所属引擎安装并发安全的推送函数，传 nil 卸载，无引擎时忽略。
+// 替换会等待在途推送结束，推送回调内不得重入队列方法。
+func (c *BaseContext) SetQueuePusher(queuePusher QueuePusher) {
+	c.eventEngine.setQueuePusher(queuePusher)
+}
+
+// PushQueue 向当前引擎推送键值，未配置时返回 ErrQueuePusherNotFound，否则透传推送结果。
+func (c *BaseContext) PushQueue(key, val string) error {
+	return c.eventEngine.pushQueue(c, key, val)
 }
 
 // ConnContext 每次事件独立的管道上下文。

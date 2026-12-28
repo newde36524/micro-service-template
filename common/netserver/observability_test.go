@@ -46,7 +46,7 @@ func checkMetrics(t *testing.T, reg *prometheus.Registry, want map[string]float6
 // TestErrorHandler 验证事件分类、原始 panic 传播及外层恢复。
 func TestErrorHandler(t *testing.T) {
 	reg := isolatedMetrics(t)
-	h := NewErrorHandler()
+	h := NewErrorMetricsHandler()
 	ctx := NewConnContext(nil, nil, nil)
 	ctx.next = func() { ctx.Terminate(); ctx.Terminate() }
 	h.OnOpen(ctx)
@@ -80,7 +80,7 @@ func TestErrorHandler(t *testing.T) {
 // TestDurationHandler 用虚拟时间检查分片、多帧和并发异常路径的样本与峰值。
 func TestDurationHandler(t *testing.T) {
 	reg := isolatedMetrics(t)
-	h := NewDurationHandler()
+	h := NewDurationMetricsHandler()
 	check := func(count, peak float64) {
 		checkMetrics(t, reg, map[string]float64{"listener_tcp_traffic_duration_seconds": count, "listener_tcp_traffic_duration_max_seconds": peak})
 	}
@@ -146,7 +146,7 @@ func (fn trafficCallback) OnTraffic(ctx *ConnContext) { fn(ctx) }
 // TestIndependentHandlers 验证单独注册、默认追踪和换序组合的调用行为。
 func TestIndependentHandlers(t *testing.T) {
 	reg := isolatedMetrics(t)
-	e, d, tr := NewErrorHandler(), NewDurationHandler(), NewTraceHandler()
+	e, d, tr := NewErrorMetricsHandler(), NewDurationMetricsHandler(), NewTraceHandler()
 	for _, chain := range [][]any{{e}, {d}, {tr}, {e, tr, d}, {d, e, tr}, {tr, d, e}} {
 		calls := 0
 		root := newRootCustomerHandler(chain...)
@@ -179,7 +179,7 @@ func BenchmarkTrafficObservation(b *testing.B) {
 		name := "baseline"
 		if enabled {
 			name = "observed"
-			root.Regist(NewErrorHandler(), NewTraceHandler(), NewDurationHandler())
+			root.Regist(NewErrorMetricsHandler(), NewTraceHandler(), NewDurationMetricsHandler())
 		}
 		root.Regist(trafficCallback(func(*ConnContext) {}))
 		b.Run(name, func(b *testing.B) {

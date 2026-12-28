@@ -15,7 +15,7 @@ func TestOnlineMetrics(t *testing.T) {
 	prometheus.DefaultRegisterer = reg
 	t.Cleanup(func() { prometheus.DefaultRegisterer = previous })
 	e := NewEventEngine()
-	e.Regist(NewOnlineHandler())
+	e.Regist(NewOnlineMetricsHandler())
 	e.OnBoot(gnet.Engine{})
 	defer e.OnShutdown(gnet.Engine{})
 	check := func(want float64) {
@@ -67,7 +67,7 @@ func TestConcurrentReceive(t *testing.T) {
 	previous := prometheus.DefaultRegisterer
 	prometheus.DefaultRegisterer = reg
 	t.Cleanup(func() { prometheus.DefaultRegisterer = previous })
-	h := NewRecvPackHandler()
+	h := NewRecvPackMetricsHandler()
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
