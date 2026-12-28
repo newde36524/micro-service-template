@@ -1,17 +1,18 @@
 # micro-service-template
 
-基于 go-zero 的 Go 微服务模板。项目将 HTTP API、TCP 设备接入、内部 gRPC 服务、异步任务执行和定时调度拆成可独立运行的应用。
+基于 go-zero 的 Go 微服务模板。项目将 HTTP API、TCP 设备接入、设备消息消费、内部 gRPC 服务、异步任务执行和定时调度拆成可独立运行的应用。
 
 ## 服务架构
 
-| 应用 | 职责 |
-| --- | --- |
-| `client` | 提供用户端 HTTP API |
-| `admin` | 提供管理端 HTTP API |
-| [`listener`](apps/listener/README.md) | 管理设备 TCP 长连接，通过 gRPC 提供消息下发服务，也可作为 gRPC 客户端调用 `sys` |
-| `sys` | 提供多个应用共用的内部 gRPC 服务 |
-| `job` | 注册并执行 Asynq 异步任务 |
-| `scheduler` | 按计划向 Asynq 队列投递任务 |
+| 应用                                   | 职责                                                                          |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| `client`                             | 提供用户端 HTTP API                                                           |
+| `admin`                              | 提供管理端 HTTP API                                                           |
+| [`listener`](apps/listener/README.md) | 管理设备 TCP 长连接，将注册帧和心跳帧发送到 Kafka，通过 gRPC 提供消息下发服务 |
+| [`iot`](apps/iot/README.md)           | 消费 `kafka` 中的上行消息 gRPC 处理数据                                     |
+| `sys`                                | 提供多个应用共用的内部 gRPC 服务                                              |
+| `job`                                | 注册并执行 Asynq 异步任务                                                     |
+| `scheduler`                          | 按计划向 Asynq 队列投递任务                                                   |
 
 ```mermaid
 flowchart LR
@@ -19,6 +20,9 @@ flowchart LR
     admin -->|gRPC| sys
     client -->|gRPC 下发消息| listener
     listener <-->|TCP| device["设备"]
+    listener -->|注册帧、心跳帧、数据帧等| kafka["Kafka（listener-topic）"]
+    kafka -->|消费上行消息| iot
+    iot -->|gRPC| sys
     listener -.->|可调用 gRPC| sys
     client -->|异步任务| queue["Asynq 队列（Redis）"]
     scheduler -->|定时投递| queue
@@ -34,7 +38,7 @@ flowchart LR
 
 ## 基础设施
 
-MySQL 存储业务数据，Atlas 管理表结构变更。Redis 提供缓存和 Asynq 任务队列。开发环境通过 Docker Compose 管理基础依赖和可观测性组件，可在 Grafana 中查看指标、链路追踪和日志。
+MySQL 存储业务数据，Atlas 管理表结构变更。Redis 提供缓存和 Asynq 任务队列。Kafka 在 `listener` 和 `iot` 之间传递设备上行消息。开发环境通过 Docker Compose 管理基础依赖和可观测性组件，可在 Grafana 中查看指标、链路追踪和日志。
 
 开发约定与常用命令见 [AGENTS.md](AGENTS.md)。
 
