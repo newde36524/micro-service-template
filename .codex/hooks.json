@@ -1,0 +1,64 @@
+{
+  "hooks": {
+    "PostModelRequest": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/jmrx/Desktop/dev/micro-service-harness/bin/harness' hook",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/jmrx/Desktop/dev/micro-service-harness/bin/harness' hook",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/jmrx/Desktop/dev/micro-service-harness/bin/harness' hook",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/jmrx/Desktop/dev/micro-service-harness/bin/harness' hook",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/jmrx/Desktop/dev/micro-service-harness/bin/harness' hook",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "'/Users/jmrx/Desktop/dev/micro-service-harness/bin/harness' hook",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}
